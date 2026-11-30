@@ -353,7 +353,9 @@ def test_direct_hospital_staff_provisioning_dev_only_and_security(
         == 403
     )
 
-    # Production mode fails closed when demo mode is off
+    # Production mode fails closed when demo mode is off (configure >=32-char JWT_SECRET for strict prod auth)
+    monkeypatch.setattr(settings, "JWT_SECRET", "m7-test-only-32-plus-char-jwt-secret-key")
+    prod_admin_headers = make_auth_headers(role="Administrator", sub="9001", credential_id="ADMIN-HQ-2026")
     monkeypatch.setattr(settings, "APP_ENV", "production")
     monkeypatch.setattr(settings, "DEMO_STAFF_LOGIN_ENABLED", False)
     assert (
@@ -365,13 +367,14 @@ def test_direct_hospital_staff_provisioning_dev_only_and_security(
                 "staff_email": "prod.dir@sern.local",
                 "password": "DirectPass!2026",
             },
-            headers=admin_headers,
+            headers=prod_admin_headers,
         ).status_code
         == 403
     )
 
-    # Restore local development mode
+    # Restore local development mode for remaining dev-provisioning checks
     monkeypatch.setattr(settings, "APP_ENV", "development")
+    admin_headers = make_auth_headers(role="Administrator", sub="9001", credential_id="ADMIN-HQ-2026")
 
     # Tampered extra fields rejected
     assert (

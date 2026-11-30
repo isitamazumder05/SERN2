@@ -65,7 +65,10 @@ def test_one_time_initial_admin_bootstrap_and_fail_closed_repeat(client, db_sess
     assert "$argon2id$" not in str(logs[0].after_state or "")
 
 
-def test_dev_direct_hospital_provisioning_rejected_in_production(client, db_session, admin_headers):
+def test_dev_direct_hospital_provisioning_rejected_in_production(client, db_session, monkeypatch):
+    from app.config import settings
+    from tests.conftest import make_auth_headers
+
     hosp = Hospital(
         hospital_code="HOSP-PROD-01",
         name="Prod Gate Hospital",
@@ -81,33 +84,54 @@ def test_dev_direct_hospital_provisioning_rejected_in_production(client, db_sess
     db_session.commit()
     db_session.refresh(hosp)
 
-    with patch("app.services.staff_invitation_service.settings.APP_ENV", "production"), patch(
-        "app.services.staff_invitation_service.settings.DEMO_STAFF_LOGIN_ENABLED", False
-    ):
-        direct_res = client.post(
+    # Reproduce CI root cause: without JWT_SECRET configured, switching to APP_ENV=production fails auth (401)
+    monkeypatch.setattr(settings, "JWT_SECRET", "")
+    monkeypatch.setattr(settings, "APP_ENV", "development")
+    ephemeral_admin_headers = make_auth_headers(role="Administrator", sub="9001", credential_id="ADMIN-HQ-2026")
+    monkeypatch.setattr(settings, "APP_ENV", "production")
+    monkeypatch.setattr(settings, "DEMO_STAFF_LOGIN_ENABLED", False)
+    assert (
+        client.post(
             "/api/v1/hospital-staff/accounts",
             json={
                 "hospital_id": hosp.id,
-                "staff_name": "Dev Only Staff",
-                "staff_email": "devonly@sern.org",
+                "staff_name": "Missing Secret Staff",
+                "staff_email": "nosecret@sern.org",
                 "password": "StrongPass!2026",
             },
-            headers=admin_headers,
-        )
-        assert direct_res.status_code == 403
+            headers=ephemeral_admin_headers,
+        ).status_code
+        == 401
+    )
 
-        # Invitation onboarding remains allowed in production
-        inv_res = client.post(
-            "/api/v1/hospital-staff/invitations",
-            json={
-                "hospital_id": hosp.id,
-                "staff_name": "Prod Invited Staff",
-                "staff_email": "invited.prod@sern.org",
-                "expires_in_hours": 24,
-            },
-            headers=admin_headers,
-        )
-        assert inv_res.status_code == 201, inv_res.text
+    # With a valid >=32-char production JWT_SECRET configured, admin auth succeeds and hits the 403 dev-only guard
+    monkeypatch.setattr(settings, "JWT_SECRET", "m8-test-only-32-plus-char-jwt-secret-key")
+    prod_admin_headers = make_auth_headers(role="Administrator", sub="9001", credential_id="ADMIN-HQ-2026")
+
+    direct_res = client.post(
+        "/api/v1/hospital-staff/accounts",
+        json={
+            "hospital_id": hosp.id,
+            "staff_name": "Dev Only Staff",
+            "staff_email": "devonly@sern.org",
+            "password": "StrongPass!2026",
+        },
+        headers=prod_admin_headers,
+    )
+    assert direct_res.status_code == 403
+
+    # Invitation onboarding remains allowed in production
+    inv_res = client.post(
+        "/api/v1/hospital-staff/invitations",
+        json={
+            "hospital_id": hosp.id,
+            "staff_name": "Prod Invited Staff",
+            "staff_email": "invited.prod@sern.org",
+            "expires_in_hours": 24,
+        },
+        headers=prod_admin_headers,
+    )
+    assert inv_res.status_code == 201, inv_res.text
 
 
 def test_ambulance_staff_provisioning_password_reset_and_deactivation(
