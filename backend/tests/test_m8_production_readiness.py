@@ -166,3 +166,38 @@ def test_docker_and_nginx_production_artifacts_present_and_hardened():
     assert "location /api/ws" in nginx_conf
     assert "proxy_set_header Upgrade $http_upgrade;" in nginx_conf
     assert "proxy_set_header Connection $connection_upgrade;" in nginx_conf
+
+
+def test_alembic_revision_lengths_and_version_column_widening(tmp_path):
+    from alembic import command
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    alembic_ini = REPO_ROOT / "backend" / "alembic.ini"
+    cfg = Config(str(alembic_ini))
+    cfg.set_main_option("script_location", str(REPO_ROOT / "backend" / "alembic"))
+    sd = ScriptDirectory.from_config(cfg)
+
+    revisions = list(sd.walk_revisions())
+    assert len(revisions) >= 9
+    for rev in revisions:
+        assert len(rev.revision) <= 128
+
+    env_py = (REPO_ROOT / "backend" / "alembic" / "env.py").read_text(encoding="utf-8")
+    assert "ALEMBIC_VERSION_MAX_LENGTH = 128" in env_py
+    assert "CREATE TABLE alembic_version" in env_py
+    assert "ALTER TABLE alembic_version ALTER COLUMN version_num TYPE VARCHAR" in env_py
+
+    # Fresh isolated SQLite migration 0001 -> head
+    fresh_db = tmp_path / "fresh_alembic.db"
+    cfg.set_section_option(cfg.config_ini_section, "x", f"db_url=sqlite:///{fresh_db.as_posix()}")
+    import os
+    prev = os.environ.get("ALEMBIC_DATABASE_URL")
+    os.environ["ALEMBIC_DATABASE_URL"] = f"sqlite:///{fresh_db.as_posix()}"
+    try:
+        command.upgrade(cfg, "head")
+    finally:
+        if prev is None:
+            os.environ.pop("ALEMBIC_DATABASE_URL", None)
+        else:
+            os.environ["ALEMBIC_DATABASE_URL"] = prev

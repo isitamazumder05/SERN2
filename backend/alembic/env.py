@@ -4,7 +4,10 @@ from logging.config import fileConfig
 from pathlib import Path
 
 from alembic import context
+import sqlalchemy as sa
 from sqlalchemy import engine_from_config, pool
+
+ALEMBIC_VERSION_MAX_LENGTH = 128
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
@@ -40,6 +43,39 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 
+def ensure_alembic_version_column_width(connection) -> None:
+    """
+    Ensure alembic_version.version_num is at least VARCHAR(128) on non-SQLite databases
+    (e.g. PostgreSQL) so descriptive revision IDs (>32 chars) never trigger StringDataRightTruncation.
+    """
+    if connection.dialect.name == "sqlite":
+        return
+
+    insp = sa.inspect(connection)
+    if not insp.has_table("alembic_version"):
+        connection.execute(
+            sa.text(
+                f"CREATE TABLE alembic_version ("
+                f"version_num VARCHAR({ALEMBIC_VERSION_MAX_LENGTH}) NOT NULL, "
+                f"CONSTRAINT alembic_version_pkc PRIMARY KEY (version_num)"
+                f")"
+            )
+        )
+    else:
+        cols = {col["name"]: col for col in insp.get_columns("alembic_version")}
+        col_type = cols.get("version_num", {}).get("type")
+        length = getattr(col_type, "length", None)
+        if length is not None and length < ALEMBIC_VERSION_MAX_LENGTH:
+            connection.execute(
+                sa.text(
+                    f"ALTER TABLE alembic_version ALTER COLUMN version_num TYPE VARCHAR({ALEMBIC_VERSION_MAX_LENGTH})"
+                )
+            )
+
+    if connection.in_transaction():
+        connection.commit()
+
+
 def run_migrations_online() -> None:
     url = get_database_url()
     configuration = config.get_section(config.config_ini_section) or {}
@@ -52,6 +88,7 @@ def run_migrations_online() -> None:
     )
 
     with connectable.connect() as connection:
+        ensure_alembic_version_column_width(connection)
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
