@@ -31,7 +31,8 @@ class EmergencyService:
         db: Session,
         emergency_id: int,
         new_status: str,
-        notes: Optional[str] = None
+        notes: Optional[str] = None,
+        allow_direct_completion: bool = False,
     ) -> Emergency:
         emergency = db.query(Emergency).filter(Emergency.id == emergency_id).first()
         if not emergency:
@@ -39,6 +40,11 @@ class EmergencyService:
 
         new_status_upper = new_status.upper()
         old_status = emergency.status
+
+        if new_status_upper == "COMPLETED" and not allow_direct_completion:
+            raise ValueError(
+                "Direct completion is disabled. Patient handover must be explicitly confirmed at the receiving hospital via /api/v1/emergencies/{id}/handover."
+            )
 
         # Validate lifecycle transition rules if status is changing
         if new_status_upper != old_status:
@@ -80,8 +86,34 @@ class EmergencyService:
                 emergency.assigned_ambulance.status = new_status_upper
                 emergency.assigned_ambulance.last_updated = utc_now()
 
+        # Keep any linked Phase 2 Incident synchronized cleanly
+        from app.models.incident import Incident, IncidentEvent
+        linked_inc = db.query(Incident).filter(Incident.emergency_id == emergency.id).first()
+        if linked_inc:
+            inc_old = linked_inc.status
+            if new_status_upper == "COMPLETED":
+                linked_inc.status = "RESOLVED"
+                linked_inc.resolved_at = utc_now()
+            elif new_status_upper in {"EN_ROUTE", "AT_SCENE", "TRANSPORTING"} and linked_inc.status == "AMBULANCE_ASSIGNED":
+                linked_inc.status = "RESPONDING"
+            if linked_inc.status != inc_old:
+                linked_inc.updated_at = utc_now()
+                db.add(
+                    IncidentEvent(
+                        incident_id=linked_inc.id,
+                        actor_role="System",
+                        from_status=inc_old,
+                        to_status=linked_inc.status,
+                        note=notes or f"Emergency #{emergency.id} transitioned to {new_status_upper}.",
+                    )
+                )
+
         db.commit()
         db.refresh(emergency)
+
+        if new_status_upper in {"COMPLETED", "CANCELLED"}:
+            from app.services.traffic_service import TrafficService
+            TrafficService.clear_green_corridor(emergency.id)
 
         logger.info(
             "Emergency #%s transitioned from %s to %s. Notes: %s",
@@ -94,12 +126,28 @@ class EmergencyService:
         emergency = db.query(Emergency).filter(Emergency.id == emergency_id).first()
         if not emergency:
             raise ValueError(f"Emergency #{emergency_id} not found.")
+        if emergency.status in {"COMPLETED", "CANCELLED"}:
+            raise ValueError(f"Cannot assign or re-route a hospital for {emergency.status} Emergency #{emergency_id}.")
 
-        hospital = db.query(Hospital).filter(Hospital.id == hospital_id, Hospital.is_active == True).first()
+        hospital = (
+            db.query(Hospital)
+            .filter(
+                Hospital.id == hospital_id,
+                Hospital.is_active == True,
+                Hospital.approval_status == "APPROVED",
+            )
+            .first()
+        )
         if not hospital:
-            raise ValueError(f"Active hospital #{hospital_id} not found.")
+            raise ValueError(f"Active approved hospital #{hospital_id} not found.")
+        if hospital.availability_status == "CLOSED":
+            raise ValueError(f"Hospital '{hospital.name}' is currently CLOSED and cannot accept incoming patients.")
 
         emergency.hospital_id = hospital.id
+        emergency.hospital_acceptance_status = "PENDING_ACCEPTANCE"
+        emergency.hospital_acceptance_notes = None
+        emergency.hospital_responded_by_user_id = None
+        emergency.hospital_responded_at = None
         emergency.updated_at = utc_now()
 
         # Send simulated notification to hospital

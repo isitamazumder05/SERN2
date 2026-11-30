@@ -78,8 +78,11 @@ class DispatchService:
         available_ambulances = db.query(Ambulance).filter(Ambulance.status == "AVAILABLE").all()
         nearest_amb, _ = cls.find_nearest_available_ambulance(db, accident.latitude, accident.longitude)
 
-        # 2. Identify nearby hospitals and suitability
-        hospitals = db.query(Hospital).all()
+        # 2. Identify nearby active & approved hospitals and suitability
+        hospitals = db.query(Hospital).filter(
+            Hospital.is_active == True,
+            Hospital.approval_status == "APPROVED",
+        ).all()
         selected_hosp = None
         if emergency.hospital_id:
             selected_hosp = db.query(Hospital).filter(Hospital.id == emergency.hospital_id).first()
@@ -178,8 +181,11 @@ class DispatchService:
             logger.warning("No available ambulance found for emergency %s", emergency_id)
             raise NoAmbulanceAvailableError("No available ambulances found in the network.")
 
-        # Find nearby suitable destination hospital
-        hospitals = db.query(Hospital).all()
+        # Find nearby suitable active & approved destination hospital
+        hospitals = db.query(Hospital).filter(
+            Hospital.is_active == True,
+            Hospital.approval_status == "APPROVED",
+        ).all()
         selected_hosp = None
         if emergency.hospital_id:
             selected_hosp = db.query(Hospital).filter(Hospital.id == emergency.hospital_id).first()
@@ -207,7 +213,12 @@ class DispatchService:
             # Atomic update on ambulance to prevent concurrent double-assignment
             updated_amb_count = (
                 db.query(Ambulance)
-                .filter(Ambulance.id == nearest_amb.id, Ambulance.status == "AVAILABLE")
+                .filter(
+                    Ambulance.id == nearest_amb.id,
+                    Ambulance.status == "AVAILABLE",
+                    Ambulance.is_active == True,
+                    Ambulance.approval_status == "APPROVED",
+                )
                 .update({"status": "ASSIGNED", "last_updated": utc_now()}, synchronize_session="fetch")
             )
             if updated_amb_count == 0:
@@ -283,7 +294,7 @@ class DispatchService:
             db.refresh(nearest_amb)
             db.refresh(assignment)
 
-            # Broadcast route update with all 3 candidates to all clients
+            # Broadcast route update with all 3 candidates cleanly scoped
             try:
                 ws_manager.broadcast_sync("ROUTE_UPDATED", {
                     "emergency_id": emergency.id,
@@ -294,7 +305,7 @@ class DispatchService:
                     "optimal_badge": multi_routes["optimal_badge"],
                     "selection_reason": multi_routes["selection_reason"],
                     "candidates": multi_routes["candidates"]
-                })
+                }, db=db)
             except Exception as ws_err:
                 logger.debug("WS route broadcast notice: %s", ws_err)
 

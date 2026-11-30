@@ -1,10 +1,13 @@
 from datetime import datetime
 import logging
 from typing import Optional, Tuple
+import uuid
 from sqlalchemy.orm import Session
 from app.models.accident import Accident
 from app.models.emergency import Emergency
+from app.models.incident import Incident, IncidentEvent
 from app.schemas.accident import AccidentCreate, AccidentValidationRequest
+from app.services.audit_service import AuditService
 from app.services.ml_service import MLService, MLServiceError
 from app.services.dispatch_service import DispatchService
 from app.config import settings
@@ -30,7 +33,12 @@ class AccidentService:
     def register_accident(
         db: Session,
         accident_in: AccidentCreate,
-        ml_svc: MLService
+        ml_svc: MLService,
+        *,
+        source: str = "ML_TELEMETRY",
+        address_label: Optional[str] = None,
+        description: Optional[str] = None,
+        actor: Optional[dict] = None,
     ) -> Accident:
         sensor_dict = {
             "gsensor": accident_in.sensor_data.gsensor,
@@ -47,9 +55,7 @@ class AccidentService:
         accident_probability = prediction_result["accident_probability"]
         threshold = prediction_result["threshold"]
 
-        # Initial validation status:
-        # If model predicted accident -> PENDING (requires explicit confirmation)
-        # If model predicted no accident -> NORMAL (no emergency created)
+        # ML output never verifies or dispatches on its own; positive candidates queue as advisory PENDING_VERIFICATION.
         validation_status = "PENDING" if accident_detected else "NORMAL"
 
         accident = Accident(
@@ -66,6 +72,53 @@ class AccidentService:
         )
 
         db.add(accident)
+        db.flush()
+
+        # Bridge positive ML detections into the unified verification queue as advisory-only incidents
+        if accident_detected:
+            incident = Incident(
+                reference_code=f"INC-{utc_now().strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}",
+                source=source,
+                category="ROAD_CRASH",
+                severity="HIGH" if accident_probability >= 0.7 else "MODERATE",
+                description=(
+                    description.strip()
+                    if description and description.strip()
+                    else f"Telemetry crash candidate flagged by ML advisory model (score {accident_probability:.1%})."
+                ),
+                incident_timestamp=accident.timestamp,
+                latitude=accident.latitude,
+                longitude=accident.longitude,
+                address_label=address_label.strip() if address_label else None,
+                status="PENDING_VERIFICATION",
+                ml_accident_id=accident.id,
+            )
+            db.add(incident)
+            db.flush()
+            db.add(
+                IncidentEvent(
+                    incident_id=incident.id,
+                    actor_role="ML_ADVISORY",
+                    from_status=None,
+                    to_status="PENDING_VERIFICATION",
+                    note=f"ML advisory crash detection queued (probability={accident_probability:.4f}, threshold={threshold:.4f}).",
+                )
+            )
+            AuditService.record(
+                db,
+                action="ML_ADVISORY_INCIDENT_CREATED",
+                entity_type="incident",
+                entity_id=incident.id,
+                actor=actor,
+                after_state={
+                    "status": incident.status,
+                    "source": source,
+                    "ml_accident_id": accident.id,
+                    "accident_probability": accident_probability,
+                },
+                commit=False,
+            )
+
         db.commit()
         db.refresh(accident)
 
@@ -92,9 +145,13 @@ class AccidentService:
             raise AccidentNotFoundError(f"Accident with ID {accident_id} not found.")
 
         emergency = None
+        linked_incident = db.query(Incident).filter(Incident.ml_accident_id == accident.id).first()
 
         if val_req.confirmed:
-            # Issue 1 Safeguard: A positive ML prediction is strictly required before emergency creation.
+            if val_req.auto_dispatch is True:
+                raise AccidentValidationError(
+                    "Automatic dispatch on accident validation is disabled. Dispatch requires explicit Administrator approval and assignment via /api/v1/incidents/{id}/approve-dispatch and /api/v1/assignments."
+                )
             if not accident.accident_prediction:
                 raise AccidentValidationError(
                     "Cannot validate an event as an emergency when no accident was detected by the ML model."
@@ -108,7 +165,6 @@ class AccidentService:
             accident.validation_status = "VALIDATED"
             accident.validation_notes = val_req.validation_notes
 
-            # Check if emergency already exists for this accident
             emergency = db.query(Emergency).filter(Emergency.accident_id == accident.id).first()
             if not emergency:
                 emergency = Emergency(
@@ -122,24 +178,49 @@ class AccidentService:
             else:
                 logger.info("Emergency #%s already exists for accident #%s (duplicate prevented)", emergency.id, accident.id)
 
-            # Auto dispatch if configured or requested
-            should_dispatch = val_req.auto_dispatch if val_req.auto_dispatch is not None else settings.AUTO_DISPATCH_ON_VALIDATION
-            if should_dispatch and emergency and emergency.status == "PENDING":
-                try:
-                    DispatchService.dispatch_for_emergency(db, emergency.id)
-                    db.refresh(emergency)
-                except Exception as exc:
-                    logger.warning("Auto-dispatch on validation failed: %s", exc)
+            # M6 safeguard: ML/accident validation must NEVER automatically dispatch an ambulance.
+            if linked_incident:
+                now = utc_now()
+                old_status = linked_incident.status
+                linked_incident.emergency_id = emergency.id
+                linked_incident.verified_at = linked_incident.verified_at or now
+                if old_status in {"PENDING_VERIFICATION", "MORE_INFO_REQUESTED"}:
+                    linked_incident.status = "VERIFIED"
+                linked_incident.verification_reason = val_req.validation_notes
+                if old_status != linked_incident.status:
+                    db.add(
+                        IncidentEvent(
+                            incident_id=linked_incident.id,
+                            actor_role="Administrator",
+                            from_status=old_status,
+                            to_status=linked_incident.status,
+                            note=val_req.validation_notes or "Validated via telemetry endpoint.",
+                        )
+                    )
 
         else:
             accident.validation_status = "REJECTED"
             accident.validation_notes = val_req.validation_notes or "Marked as false alarm / rejected."
 
-            # If an existing emergency was pending, cancel it
             existing_emergency = db.query(Emergency).filter(Emergency.accident_id == accident.id).first()
             if existing_emergency and existing_emergency.status == "PENDING":
                 existing_emergency.status = "CANCELLED"
                 db.add(existing_emergency)
+
+            if linked_incident and linked_incident.status != "REJECTED":
+                old_status = linked_incident.status
+                linked_incident.status = "REJECTED"
+                linked_incident.verification_reason = accident.validation_notes
+                linked_incident.resolved_at = utc_now()
+                db.add(
+                    IncidentEvent(
+                        incident_id=linked_incident.id,
+                        actor_role="Administrator",
+                        from_status=old_status,
+                        to_status="REJECTED",
+                        note=accident.validation_notes,
+                    )
+                )
 
         db.commit()
         db.refresh(accident)
@@ -147,4 +228,3 @@ class AccidentService:
             db.refresh(emergency)
 
         return accident, emergency
-

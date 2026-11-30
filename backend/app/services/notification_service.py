@@ -97,19 +97,20 @@ class NotificationService:
         notification_type: str,
         message: str,
         emergency_id: Optional[int] = None,
-        hospital_id: Optional[int] = None
+        hospital_id: Optional[int] = None,
+        allow_external: bool = True,
     ) -> Notification:
-        # Check for live Twilio SMS or FCM delivery
-        delivery_status = "SIMULATED_DELIVERED"
+        # Check for live Twilio SMS or FCM delivery (strictly disabled for simulated/non-operational events)
+        delivery_status = "SIMULATED_DELIVERED" if allow_external else "SIMULATED_ISOLATED"
         is_simulated = True
 
-        if notification_type in ("SMS", "DISPATCH_ALERT") and settings.TWILIO_ACCOUNT_SID:
+        if allow_external and notification_type in ("SMS", "DISPATCH_ALERT") and settings.TWILIO_ACCOUNT_SID:
             twilio_res = cls._send_twilio_sms(recipient, message)
             if twilio_res == "SENT_TWILIO_SMS":
                 delivery_status = "SENT_TWILIO_SMS"
                 is_simulated = False
 
-        if notification_type in ("FCM", "PUSH", "HOSPITAL_ALERT") and settings.FCM_SERVER_KEY:
+        if allow_external and notification_type in ("FCM", "PUSH", "HOSPITAL_ALERT") and settings.FCM_SERVER_KEY:
             fcm_res = cls._send_fcm_push(recipient, f"SERN Emergency #{emergency_id or 'ALERT'}", message)
             if fcm_res == "SENT_FCM_PUSH":
                 delivery_status = "SENT_FCM_PUSH"
@@ -132,7 +133,7 @@ class NotificationService:
             delivery_status, notification_type, recipient, emergency_id, message
         )
 
-        # Broadcast live notification to all connected WebSocket clients instantly
+        # Broadcast notification strictly to authorized WebSocket subscribers
         try:
             ws_manager.broadcast_sync("NOTIFICATION_RECORDED", {
                 "id": notification.id,
@@ -143,8 +144,8 @@ class NotificationService:
                 "message": message,
                 "delivery_status": delivery_status,
                 "is_simulated": is_simulated,
-                "created_at": notification.sent_at.isoformat() if hasattr(notification, "sent_at") and notification.sent_at else None
-            })
+                "created_at": notification.timestamp.isoformat() if notification.timestamp else None
+            }, db=db)
         except Exception as exc:
             logger.debug("WebSocket broadcast skipped: %s", exc)
 
@@ -153,3 +154,85 @@ class NotificationService:
     @staticmethod
     def get_notifications_for_emergency(db: Session, emergency_id: int) -> List[Notification]:
         return db.query(Notification).filter(Notification.emergency_id == emergency_id).all()
+
+    @staticmethod
+    def build_scoped_query(db: Session, actor: dict):
+        """
+        Return (query, is_allowed) strictly filtered to the caller's role & resource ownership.
+        Shared across both /api/notifications and /api/v1/notifications.
+        """
+        from sqlalchemy import or_
+        from app.models.emergency import Emergency
+        from app.models.hospital import Hospital
+        from app.models.incident import Incident
+        from app.models.user import User
+        from app.services.handover_service import _resolve_ambulance_scope_id, _resolve_hospital_scope_id
+
+        role = actor.get("role")
+        query = db.query(Notification)
+
+        if role == "Administrator":
+            return query, True
+
+        if role == "Public Citizen":
+            try:
+                uid = int(actor.get("sub"))
+            except (TypeError, ValueError):
+                uid = None
+            user_email = (actor.get("email") or "").strip()
+            if uid is not None and not user_email:
+                u = db.query(User).filter(User.id == uid).first()
+                if u:
+                    user_email = u.email
+            owned_em_ids = (
+                [
+                    row[0]
+                    for row in db.query(Incident.emergency_id)
+                    .filter(Incident.reporter_user_id == uid, Incident.emergency_id.isnot(None))
+                    .all()
+                ]
+                if uid is not None
+                else []
+            )
+            conditions = []
+            if user_email:
+                conditions.append(Notification.recipient == user_email)
+            if owned_em_ids:
+                conditions.append(Notification.emergency_id.in_(owned_em_ids))
+            if not conditions:
+                return None, False
+            return query.filter(or_(*conditions)), True
+
+        if role == "Ambulance Staff":
+            amb_id = _resolve_ambulance_scope_id(db, actor)
+            user_email = (actor.get("email") or "").strip()
+            owned_em_ids = (
+                [row[0] for row in db.query(Emergency.id).filter(Emergency.assigned_ambulance_id == amb_id).all()]
+                if amb_id is not None
+                else []
+            )
+            conditions = []
+            if user_email:
+                conditions.append(Notification.recipient == user_email)
+            if owned_em_ids:
+                conditions.append(Notification.emergency_id.in_(owned_em_ids))
+            if not conditions:
+                return None, False
+            return query.filter(or_(*conditions)), True
+
+        if role == "Hospital Staff":
+            hosp_id = _resolve_hospital_scope_id(db, actor)
+            user_email = (actor.get("email") or "").strip()
+            conditions = []
+            if user_email:
+                conditions.append(Notification.recipient == user_email)
+            if hosp_id is not None:
+                conditions.append(Notification.hospital_id == hosp_id)
+                hosp = db.query(Hospital).filter(Hospital.id == hosp_id).first()
+                if hosp:
+                    conditions.append(Notification.recipient == hosp.name)
+            if not conditions:
+                return None, False
+            return query.filter(or_(*conditions)), True
+
+        return None, False

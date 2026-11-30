@@ -1,0 +1,21 @@
+# Isolated SERN2 Staging Stack
+# Usage:
+#   1. Copy .env.staging.example to .env.staging and populate staging-only secrets.
+#   2. docker compose --env-file .env.staging -f docker-compose.yml -f docker-compose.staging.yml up -d --build
+#   3. Bootstrap initial admin once:
+#      docker compose --env-file .env.staging -f docker-compose.yml -f docker-compose.staging.yml exec backend python -m app.cli.bootstrap_admin --name "Staging Admin" --email admin@staging.sern.local --credential-id ADMIN-STG-01
+
+name: sern2-staging
+
+services:
+  postgres:
+    volumes:
+      - sern_staging_pgdata:/var/lib/postgresql/data
+
+  backend:
+    volumes:
+      - sern_staging_uploads:/app/backend/uploads
+
+volumes:
+  sern_staging_pgdata:
+  sern_staging_uploads:

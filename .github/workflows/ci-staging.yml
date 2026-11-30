@@ -1,0 +1,150 @@
+name: SERN2 Staging & Deployment Verification
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  backend-and-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: sern_ci
+          POSTGRES_PASSWORD: sern_ci_strong_password
+          POSTGRES_DB: sern_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U sern_ci -d sern_ci"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Run Alembic migrations against PostgreSQL 16
+        working-directory: backend
+        env:
+          APP_ENV: production
+          DEBUG: "False"
+          JWT_REQUIRE_CONFIGURED: "True"
+          JWT_SECRET: "ci_only_32_plus_char_jwt_secret_for_alembic_validation"
+          DEMO_STAFF_LOGIN_ENABLED: "False"
+          RATE_LIMIT_ENABLED: "True"
+          CORS_ORIGINS: '["http://localhost:8080"]'
+          DATABASE_URL: postgresql+psycopg2://sern_ci:sern_ci_strong_password@localhost:5432/sern_ci
+        run: |
+          alembic upgrade head
+          alembic current
+
+      - name: Run full backend pytest suite
+        working-directory: backend
+        run: pytest -q
+
+  frontend-lint-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install, lint, and build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run lint
+          npm run build
+
+  staging-docker-and-e2e:
+    needs: [backend-and-postgres, frontend-lint-build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate ephemeral staging env
+        run: |
+          cat << 'EOF' > .env.staging
+          POSTGRES_USER=sern_staging
+          POSTGRES_PASSWORD=ci_staging_pg_password_2026
+          POSTGRES_DB=sern_staging
+          JWT_SECRET=ci_staging_jwt_secret_must_exceed_32_characters_2026
+          FRONTEND_PORT=8080
+          CORS_ORIGINS=["http://localhost:8080","http://127.0.0.1:8080"]
+          EOF
+
+      - name: Build and start Docker Compose staging stack
+        run: |
+          docker compose --env-file .env.staging -f docker-compose.yml -f docker-compose.staging.yml up -d --build
+
+      - name: Wait for staging health check & verify ML model
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8080/api/health | grep -q '"ml_model_loaded":true'; then
+              curl -fsS http://localhost:8080/api/health
+              exit 0
+            fi
+            sleep 3
+          done
+          exit 1
+
+      - name: Bootstrap one-time staging Administrator
+        run: |
+          docker compose --env-file .env.staging -f docker-compose.yml -f docker-compose.staging.yml exec -T \
+            -e BOOTSTRAP_ADMIN_PASSWORD="StagingAdminPassword!2026" \
+            backend python -m app.cli.bootstrap_admin \
+            --name "Staging Admin" \
+            --email admin@staging.sern.local \
+            --credential-id ADMIN-STG-01
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Playwright & run staging browser E2E tests
+        working-directory: e2e
+        env:
+          E2E_BASE_URL: http://localhost:8080
+          E2E_ADMIN_EMAIL: admin@staging.sern.local
+          E2E_ADMIN_PASSWORD: StagingAdminPassword!2026
+          E2E_ADMIN_ID: ADMIN-STG-01
+        run: |
+          npm install
+          npx playwright install --with-deps chromium
+          npx playwright test
+
+      - name: Capture container logs on failure
+        if: always()
+        run: |
+          docker compose --env-file .env.staging -f docker-compose.yml -f docker-compose.staging.yml logs --no-color > staging-compose.log || true
+
+      - name: Upload Playwright & Compose artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: staging-e2e-artifacts
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+            staging-compose.log
+
+      - name: Tear down staging stack
+        if: always()
+        run: |
+          docker compose --env-file .env.staging -f docker-compose.yml -f docker-compose.staging.yml down -v

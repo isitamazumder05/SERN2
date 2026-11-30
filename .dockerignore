@@ -1,0 +1,45 @@
+# Git & IDE
+.git
+.gitignore
+.vscode
+.idea
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+!.env.staging.example
+backend/.env
+backend/.env.*
+frontend/.env
+frontend/.env.*
+
+# E2E & CI directories
+e2e/
+.github/
+
+# Local databases, backups & runtime uploads
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+backend/backups/
+backend/uploads/
+
+# Python test & cache artifacts
+.venv/
+venv/
+backend/.venv/
+backend/venv/
+backend/tests/
+.pytest_cache/
+**/__pycache__/
+*.pyc
+*.pyo
+
+# Node / frontend build artifacts (built cleanly inside multi-stage Docker)
+frontend/node_modules/
+frontend/dist/
+
+# Documentation & audit reports
+*.md

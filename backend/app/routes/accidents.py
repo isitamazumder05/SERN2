@@ -17,6 +17,7 @@ from app.services.accident_service import (
 )
 from app.services.ml_service import ml_service, MLServiceError
 from app.services.websocket_manager import ws_manager
+from app.services.audit_service import AuditService
 from app.routes.auth import require_roles
 
 logger = logging.getLogger("sern.accidents")
@@ -47,7 +48,8 @@ def _to_accident_response(accident: Accident) -> AccidentResponse:
 @router.post("", response_model=AccidentResponse, status_code=status.HTTP_201_CREATED)
 def register_accident(
     payload: AccidentCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    _auth: dict = Depends(require_roles("Administrator", "Ambulance Staff", "Hospital Staff")),
 ):
     """
     Register vehicle sensor readings and coordinates.
@@ -55,9 +57,22 @@ def register_accident(
     before emergency dispatch is triggered. Normal prediction will not trigger dispatch.
     """
     try:
-        accident = AccidentService.register_accident(db=db, accident_in=payload, ml_svc=ml_service)
+        accident = AccidentService.register_accident(db=db, accident_in=payload, ml_svc=ml_service, actor=_auth)
+        AuditService.record(
+            db,
+            action="ACCIDENT_TELEMETRY_REGISTERED",
+            entity_type="accident",
+            entity_id=accident.id,
+            actor=_auth,
+            after_state={
+                "accident_prediction": accident.accident_prediction,
+                "accident_probability": accident.accident_probability,
+                "validation_status": accident.validation_status,
+            },
+            commit=True,
+        )
         resp = _to_accident_response(accident)
-        ws_manager.broadcast_sync("ACCIDENT_REGISTERED", resp.model_dump())
+        ws_manager.broadcast_sync("ACCIDENT_REGISTERED", resp.model_dump(), db=db)
         return resp
     except MLServiceError as exc:
         raise HTTPException(
@@ -75,9 +90,10 @@ def register_accident(
 def list_accidents(
     validation_status: Optional[str] = Query(None, description="Filter by validation status"),
     detected_only: Optional[bool] = Query(None, description="Filter only events where accident was predicted"),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    _auth: dict = Depends(require_roles("Administrator")),
 ):
-    """Retrieve accident candidates with optional filters."""
+    """Retrieve accident candidates with optional filters (Administrator only)."""
     query = db.query(Accident)
     if validation_status:
         query = query.filter(Accident.validation_status == validation_status.upper())
@@ -88,8 +104,12 @@ def list_accidents(
 
 
 @router.get("/{accident_id}", response_model=AccidentResponse)
-def get_accident(accident_id: int, db: Session = Depends(get_db)):
-    """Retrieve details for a specific accident by ID."""
+def get_accident(
+    accident_id: int,
+    db: Session = Depends(get_db),
+    _auth: dict = Depends(require_roles("Administrator")),
+):
+    """Retrieve details for a specific accident by ID (Administrator only)."""
     accident = db.query(Accident).filter(Accident.id == accident_id).first()
     if not accident:
         raise HTTPException(
@@ -104,61 +124,44 @@ def validate_accident(
     accident_id: int,
     payload: AccidentValidationRequest,
     db: Session = Depends(get_db),
-    _auth: Optional[dict] = Depends(require_roles("Administrator", "Hospital Staff", "Ambulance Staff"))
+    _auth: dict = Depends(require_roles("Administrator")),
 ):
     """
-    Explicit validation/confirmation endpoint for an accident candidate.
-    - If confirmed: status becomes VALIDATED and an Emergency record is created.
-      Duplicate emergency creation is strictly prevented.
+    Explicit administrator validation/confirmation endpoint for an accident candidate.
+    - If confirmed: status becomes VALIDATED and a PENDING Emergency record is created.
+      Automatic dispatch via validation/ML is permanently disabled (S-06 safeguard).
     - If not confirmed: status becomes REJECTED.
     """
+    if payload.confirmed and payload.auto_dispatch is True:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Automatic dispatch on validation is disabled. Use explicit Administrator dispatch approval and assignment via /api/v1/dispatch or /api/v1/assignments.",
+        )
     try:
         accident, emergency = AccidentService.validate_accident(
             db=db,
             accident_id=accident_id,
             val_req=payload
         )
+        AuditService.record(
+            db,
+            action="ACCIDENT_VALIDATED" if payload.confirmed else "ACCIDENT_REJECTED",
+            entity_type="accident",
+            entity_id=accident.id,
+            actor=_auth,
+            after_state={
+                "validation_status": accident.validation_status,
+                "emergency_id": emergency.id if emergency else None,
+            },
+            reason=payload.validation_notes,
+            commit=True,
+        )
         acc_resp = _to_accident_response(accident)
         em_resp = EmergencyResponse.model_validate(emergency) if emergency else None
         ws_manager.broadcast_sync("ACCIDENT_VALIDATED", {
             "accident": acc_resp.model_dump(),
             "emergency": em_resp.model_dump() if em_resp else None
-        })
-
-        # Broadcast AMBULANCE_DISPATCHED if auto-dispatched
-        if emergency and emergency.assigned_ambulance_id:
-            try:
-                from app.models.ambulance import Ambulance
-                from app.models.assignment import Assignment
-                from app.schemas.emergency import EmergencyDispatchResponse
-                from app.schemas.ambulance import AmbulanceResponse
-                from app.schemas.assignment import AssignmentResponse
-                from app.services.routing_adapter import RoutingAdapterService
-
-                amb = db.query(Ambulance).filter(Ambulance.id == emergency.assigned_ambulance_id).first()
-                assignment = (
-                    db.query(Assignment)
-                    .filter(Assignment.emergency_id == emergency.id, Assignment.status == "ACTIVE")
-                    .first()
-                )
-                existing_route = RoutingAdapterService.get_route_info(db, emergency.id)
-                if existing_route is None:
-                    try:
-                        existing_route = RoutingAdapterService.generate_dev_mock_route(db, emergency.id)
-                    except Exception as r_err:
-                        logger.debug("Dev route notice: %s", r_err)
-
-                if amb and assignment:
-                    dispatch_resp = EmergencyDispatchResponse(
-                        emergency=em_resp,
-                        assigned_ambulance=AmbulanceResponse.model_validate(amb),
-                        distance_km=existing_route.distance_km if existing_route else 4.8,
-                        assignment=AssignmentResponse.model_validate(assignment),
-                        message=f"Ambulance {amb.registration_number} dispatched successfully."
-                    )
-                    ws_manager.broadcast_sync("AMBULANCE_DISPATCHED", dispatch_resp.model_dump())
-            except Exception as e:
-                logger.warning("Error auto-broadcasting dispatch: %s", e)
+        }, db=db)
 
         return {
             "accident": acc_resp,
@@ -173,45 +176,13 @@ def validate_accident(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
 
-@router.post("/reset", status_code=status.HTTP_200_OK)
-def reset_all_incidents(db: Session = Depends(get_db)):
-    """
-    Reset all accidents, emergencies, assignments, and routes to zero for a clean new dashboard session.
-    """
-    from app.models.emergency import Emergency
-    from app.models.assignment import Assignment
-    from app.models.route import RouteInfo
-    from app.models.notification import Notification
-    from app.models.ambulance import Ambulance
-
-    try:
-        db.query(RouteInfo).delete()
-        db.query(Notification).delete()
-        db.query(Assignment).delete()
-        db.query(Emergency).delete()
-        db.query(Accident).delete()
-
-        # Reset all fleet ambulances back to AVAILABLE
-        ambulances = db.query(Ambulance).all()
-        for amb in ambulances:
-            amb.status = "AVAILABLE"
-
-        db.commit()
-
-        ws_manager.broadcast_sync("DASHBOARD_RESET", {
-            "message": "All dashboard incidents, emergencies, and metrics reset to zero."
-        })
-
-        return {
-            "success": True,
-            "message": "Dashboard successfully initialized to zero values.",
-            "incidents_count": 0,
-            "emergencies_count": 0
-        }
-    except Exception as exc:
-        db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to reset dashboard: {str(exc)}"
-        )
+@router.post("/reset")
+def reset_all_incidents(
+    _auth: dict = Depends(require_roles("Administrator")),
+):
+    """Retired legacy destructive reset endpoint (M6 S-06)."""
+    raise HTTPException(
+        status_code=status.HTTP_410_GONE,
+        detail="Legacy operational reset endpoint is retired to protect audit logs and operational data.",
+    )
 

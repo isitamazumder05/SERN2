@@ -23,3 +23,7 @@ htmlcov/
 # Logs
 *.log
 
+# Backups & uploaded media
+backups/
+uploads/
+

@@ -1,0 +1,80 @@
+.landing-page {
+  position: relative;
+  overflow-x: clip;
+  --parallax-sy: 0px;
+  --parallax-px: 0px;
+  --parallax-py: 0px;
+}
+
+.landing-descent-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.landing-descent-layer {
+  position: absolute;
+  inset: -12% -6%;
+  will-change: transform;
+}
+
+.landing-descent-layer--glow {
+  background:
+    radial-gradient(640px 420px at 14% 28%, var(--accent-lavender-soft), transparent 72%),
+    radial-gradient(620px 420px at 86% 68%, var(--accent-coral-soft), transparent 74%);
+  opacity: 0.75;
+  transform: translate3d(
+    calc(var(--parallax-px, 0px) * -14),
+    calc(var(--parallax-sy, 0px) * -0.04),
+    0
+  );
+}
+
+.landing-descent-layer--nodes {
+  opacity: 0.42;
+  transform: translate3d(
+    calc(var(--parallax-px, 0px) * 18),
+    calc(var(--parallax-sy, 0px) * -0.09),
+    0
+  );
+}
+
+.landing-descent-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.landing-descent-svg line {
+  stroke: var(--border-subtle);
+  stroke-width: 1;
+  stroke-dasharray: 5 8;
+}
+
+.landing-descent-svg circle.is-coral {
+  fill: var(--accent-coral);
+  opacity: 0.35;
+}
+
+.landing-descent-svg circle.is-lavender {
+  fill: var(--accent-lavender);
+  opacity: 0.35;
+}
+
+.landing-page > section,
+.landing-page > footer {
+  position: relative;
+  z-index: 1;
+}
+
+#about,
+#features {
+  scroll-margin-top: 84px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-descent-layer {
+    transform: none !important;
+  }
+}

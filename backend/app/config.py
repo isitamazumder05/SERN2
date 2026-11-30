@@ -1,8 +1,33 @@
 import json
 from pathlib import Path
 from typing import List, Union, Optional
-from pydantic import field_validator
+from urllib.parse import quote_plus
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+_KNOWN_WEAK_SECRETS = {
+    "secret",
+    "changeme",
+    "change-me",
+    "replace-me",
+    "jwt_secret",
+    "your-secret-key",
+    "supersecret",
+    "default",
+    "test",
+    "dev-secret",
+}
+
+
+def validate_jwt_secret_value(secret: Optional[str]) -> str:
+    """Ensure configured JWT_SECRET meets minimum length and is not a placeholder."""
+    cleaned = (secret or "").strip()
+    if len(cleaned) < 32:
+        raise ValueError("JWT_SECRET must be at least 32 characters when production mode or JWT_REQUIRE_CONFIGURED is enabled.")
+    if cleaned.lower() in _KNOWN_WEAK_SECRETS:
+        raise ValueError("JWT_SECRET must not use a known placeholder value.")
+    return cleaned
 
 
 class Settings(BaseSettings):
@@ -55,6 +80,59 @@ class Settings(BaseSettings):
     # Dispatch behavior
     AUTO_DISPATCH_ON_VALIDATION: bool = False
 
+    # Phase 2 security, hospital freshness & upload configuration
+    JWT_SECRET: str = ""
+    JWT_EXPIRE_MINUTES: int = 480
+    JWT_REQUIRE_CONFIGURED: bool = False
+    CAPACITY_STALE_MINUTES: int = 120
+    LOCATION_STALE_MINUTES: int = 30
+    UPLOAD_DIR: str = "uploads"
+    MAX_UPLOAD_BYTES: int = 5 * 1024 * 1024
+
+    # M6 rate limiting configuration (multi-worker shared DB table by default; optional Redis)
+    RATE_LIMIT_ENABLED: bool = True
+    RATE_LIMIT_BACKEND: str = "database"  # "database" | "memory" | "redis"
+    RATE_LIMIT_REDIS_URL: Optional[str] = None
+    TRUST_PROXY_HEADERS: bool = False
+    RATE_LIMIT_REGISTER_MAX: int = 15
+    RATE_LIMIT_REGISTER_WINDOW_SECONDS: int = 60
+    RATE_LIMIT_LOGIN_MAX: int = 20
+    RATE_LIMIT_LOGIN_WINDOW_SECONDS: int = 60
+    RATE_LIMIT_STAFF_LOGIN_MAX: int = 15
+    RATE_LIMIT_STAFF_LOGIN_WINDOW_SECONDS: int = 60
+    RATE_LIMIT_INCIDENT_SUBMIT_MAX: int = 20
+    RATE_LIMIT_INCIDENT_SUBMIT_WINDOW_SECONDS: int = 60
+    RATE_LIMIT_UPLOAD_MAX: int = 20
+    RATE_LIMIT_UPLOAD_WINDOW_SECONDS: int = 60
+    RATE_LIMIT_OVERPASS_MAX: int = 5
+    RATE_LIMIT_OVERPASS_WINDOW_SECONDS: int = 60
+    RATE_LIMIT_EXPORT_MAX: int = 20
+    RATE_LIMIT_EXPORT_WINDOW_SECONDS: int = 60
+    RATE_LIMIT_ML_ADVISORY_MAX: int = 20
+    RATE_LIMIT_ML_ADVISORY_WINDOW_SECONDS: int = 60
+    RATE_LIMIT_WS_TICKET_MAX: int = 30
+    RATE_LIMIT_WS_TICKET_WINDOW_SECONDS: int = 60
+    WS_TICKET_TTL_SECONDS: int = 30
+
+    # Hospital Staff Invitation & Activation settings
+    STAFF_INVITE_EXPIRE_HOURS: int = 48
+    FRONTEND_BASE_URL: str = "http://localhost:5173"
+    RATE_LIMIT_STAFF_INVITE_MAX: int = 20
+    RATE_LIMIT_STAFF_INVITE_WINDOW_SECONDS: int = 60
+
+    # Demonstration-only staff login configuration (NOT for production authentication).
+    # Disabled by default; requires explicit DEMO_STAFF_LOGIN_ENABLED=True and populated credentials.
+    DEMO_STAFF_LOGIN_ENABLED: bool = False
+    DEMO_AMBULANCE_EMAIL: Optional[str] = None
+    DEMO_AMBULANCE_PASSWORD: Optional[str] = None
+    DEMO_AMBULANCE_ID: Optional[str] = None
+    DEMO_HOSPITAL_EMAIL: Optional[str] = None
+    DEMO_HOSPITAL_PASSWORD: Optional[str] = None
+    DEMO_HOSPITAL_ID: Optional[str] = None
+    DEMO_ADMIN_EMAIL: Optional[str] = None
+    DEMO_ADMIN_PASSWORD: Optional[str] = None
+    DEMO_ADMIN_ID: Optional[str] = None
+
     @field_validator("DATABASE_URL", mode="before")
     @classmethod
     def assemble_db_url(cls, v: Optional[str], info) -> str:
@@ -68,7 +146,9 @@ class Settings(BaseSettings):
         db_name = info.data.get("POSTGRES_DB", "sern_db")
 
         if user and password:
-            return f"postgresql+psycopg2://{user}:{password}@{host}:{port}/{db_name}"
+            encoded_user = quote_plus(str(user))
+            encoded_password = quote_plus(str(password))
+            return f"postgresql+psycopg2://{encoded_user}:{encoded_password}@{host}:{port}/{db_name}"
         # Default local SQLite path
         return f"sqlite:///{(Path(__file__).resolve().parents[1] / 'sern.db').as_posix()}"
 
@@ -84,8 +164,29 @@ class Settings(BaseSettings):
             return [i.strip() for i in v.split(",") if i.strip()]
         return v
 
+    @model_validator(mode="after")
+    def validate_production_settings(self) -> "Settings":
+        env = (self.APP_ENV or "development").strip().lower()
+        if self.JWT_REQUIRE_CONFIGURED or env == "production":
+            validate_jwt_secret_value(self.JWT_SECRET)
+
+        if env == "production":
+            if self.DEBUG:
+                raise ValueError("DEBUG must be False when APP_ENV=production.")
+            if self.DEMO_STAFF_LOGIN_ENABLED:
+                raise ValueError("DEMO_STAFF_LOGIN_ENABLED must be False when APP_ENV=production.")
+            if not self.RATE_LIMIT_ENABLED:
+                raise ValueError("RATE_LIMIT_ENABLED must be True when APP_ENV=production.")
+            db_url = (self.DATABASE_URL or "").strip().lower()
+            if not db_url or db_url.startswith("sqlite"):
+                raise ValueError("APP_ENV=production requires a non-SQLite DATABASE_URL (e.g. PostgreSQL).")
+            origins = self.CORS_ORIGINS if isinstance(self.CORS_ORIGINS, list) else [self.CORS_ORIGINS]
+            if not origins or any(str(o).strip() == "*" for o in origins):
+                raise ValueError("CORS_ORIGINS must specify explicit origins and must not contain '*' when APP_ENV=production.")
+        return self
+
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=(str(Path(__file__).resolve().parents[1] / ".env"), ".env"),
         env_file_encoding="utf-8",
         extra="ignore"
     )
