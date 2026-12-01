@@ -1,4 +1,4 @@
-def test_hospital_registration_and_retrieval(client):
+def test_hospital_registration_and_retrieval(admin_client):
     """Test creating, reading, and updating hospital records."""
     hospital_payload = {
         "name": "Manipal Emergency Care",
@@ -8,19 +8,19 @@ def test_hospital_registration_and_retrieval(client):
         "contact_information": "+91-80-2502-4444",
         "is_active": True
     }
-    create_resp = client.post("/api/hospitals", json=hospital_payload)
+    create_resp = admin_client.post("/api/hospitals", json=hospital_payload)
     assert create_resp.status_code == 201
     hosp_data = create_resp.json()
     assert hosp_data["id"] is not None
     assert hosp_data["name"] == "Manipal Emergency Care"
 
     # Retrieve by ID
-    get_resp = client.get(f"/api/hospitals/{hosp_data['id']}")
+    get_resp = admin_client.get(f"/api/hospitals/{hosp_data['id']}")
     assert get_resp.status_code == 200
     assert get_resp.json()["contact_information"] == "+91-80-2502-4444"
 
     # Update hospital
-    patch_resp = client.patch(
+    patch_resp = admin_client.patch(
         f"/api/hospitals/{hosp_data['id']}",
         json={"contact_information": "+91-80-9999-0000"}
     )
@@ -28,6 +28,6 @@ def test_hospital_registration_and_retrieval(client):
     assert patch_resp.json()["contact_information"] == "+91-80-9999-0000"
 
     # List hospitals
-    all_hospitals = client.get("/api/hospitals").json()
+    all_hospitals = admin_client.get("/api/hospitals").json()
     assert len(all_hospitals) >= 1
 

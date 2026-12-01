@@ -45,10 +45,15 @@ class AssignmentResponse(BaseModel):
 
 class EmergencyResponse(BaseModel):
     id: int
-    accident_id: int
+    accident_id: Optional[int] = None
     assigned_ambulance_id: Optional[int] = None
     hospital_id: Optional[int] = None
     status: str
+    hospital_acceptance_status: str = "NOT_ASSIGNED"
+    hospital_acceptance_notes: Optional[str] = None
+    hospital_responded_at: Optional[datetime] = None
+    handover_at: Optional[datetime] = None
+    handover_notes: Optional[str] = None
     created_at: datetime
     updated_at: datetime
     completion_timestamp: Optional[datetime] = None

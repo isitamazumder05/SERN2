@@ -1,0 +1,1061 @@
+{
+  "source": "OSM_CACHED_EXTRACT",
+  "osm_region": "Bengaluru Metropolitan Arterial Road Network",
+  "attribution": "\u00a9 OpenStreetMap contributors",
+  "extracted_at": "2026-11-27T00:00:00Z",
+  "coverage_bbox": {
+    "min_lat": 12.84,
+    "max_lat": 13.09,
+    "min_lon": 77.47,
+    "max_lon": 77.79
+  },
+  "max_snap_distance_km": 8.0,
+  "nodes": {
+    "INT-MG-BRG": {
+      "id": "INT-MG-BRG",
+      "name": "MG Road & Brigade Road Junction",
+      "latitude": 12.974,
+      "longitude": 77.6074
+    },
+    "INT-TRINITY": {
+      "id": "INT-TRINITY",
+      "name": "Trinity Circle & Old Airport Road",
+      "latitude": 12.9723,
+      "longitude": 77.62
+    },
+    "INT-RICHMOND": {
+      "id": "INT-RICHMOND",
+      "name": "Richmond Circle & Double Road Flyover",
+      "latitude": 12.9664,
+      "longitude": 77.5992
+    },
+    "INT-CORP-CIRCLE": {
+      "id": "INT-CORP-CIRCLE",
+      "name": "Corporation Circle / Hudson Circle",
+      "latitude": 12.9698,
+      "longitude": 77.5877
+    },
+    "INT-VICTORIA": {
+      "id": "INT-VICTORIA",
+      "name": "City Market / Victoria Hospital Gate",
+      "latitude": 12.9634,
+      "longitude": 77.5756
+    },
+    "INT-MAJESTIC": {
+      "id": "INT-MAJESTIC",
+      "name": "Majestic Station / Subedar Chatram Rd",
+      "latitude": 12.9774,
+      "longitude": 77.5729
+    },
+    "INT-INDIRA-100FT": {
+      "id": "INT-INDIRA-100FT",
+      "name": "Indiranagar 100ft Rd & CMH Junction",
+      "latitude": 12.9784,
+      "longitude": 77.6408
+    },
+    "INT-KORAMANGALA": {
+      "id": "INT-KORAMANGALA",
+      "name": "Koramangala Sony World Signal",
+      "latitude": 12.9344,
+      "longitude": 77.6221
+    },
+    "INT-SILKBOARD": {
+      "id": "INT-SILKBOARD",
+      "name": "Silk Board Junction Interchange",
+      "latitude": 12.9176,
+      "longitude": 77.6234
+    },
+    "INT-WHITEFIELD": {
+      "id": "INT-WHITEFIELD",
+      "name": "Whitefield ITPL Hope Farm Junction",
+      "latitude": 12.9855,
+      "longitude": 77.7345
+    },
+    "INT-HEBBAL": {
+      "id": "INT-HEBBAL",
+      "name": "Hebbal Flyover & Outer Ring Road",
+      "latitude": 13.0358,
+      "longitude": 77.597
+    },
+    "INT-VASANTH": {
+      "id": "INT-VASANTH",
+      "name": "Cunningham Road & Millers Road Junction",
+      "latitude": 12.988,
+      "longitude": 77.597
+    },
+    "INT-RRNAGAR": {
+      "id": "INT-RRNAGAR",
+      "name": "Rajarajeshwari Nagar Gate & Mysore Road",
+      "latitude": 12.9285,
+      "longitude": 77.518
+    },
+    "INT-ANIL-KUMBLE": {
+      "id": "INT-ANIL-KUMBLE",
+      "name": "Anil Kumble Circle / MG Road CBD",
+      "latitude": 12.9756,
+      "longitude": 77.5996
+    },
+    "INT-SHIVAJI": {
+      "id": "INT-SHIVAJI",
+      "name": "Shivajinagar / Queens Road Link",
+      "latitude": 12.983,
+      "longitude": 77.6035
+    },
+    "INT-ULSOOR": {
+      "id": "INT-ULSOOR",
+      "name": "Halasuru / Ulsoor Lake Arterial Bypass",
+      "latitude": 12.9808,
+      "longitude": 77.624
+    },
+    "INT-MALLESWARAM": {
+      "id": "INT-MALLESWARAM",
+      "name": "Malleswaram Circle / Margosa Road",
+      "latitude": 13.0031,
+      "longitude": 77.5643
+    },
+    "INT-JAYADEVA": {
+      "id": "INT-JAYADEVA",
+      "name": "Jayadeva / Bannerghatta Ring Interchange",
+      "latitude": 12.9165,
+      "longitude": 77.599
+    },
+    "INT-BANNERGHATTA": {
+      "id": "INT-BANNERGHATTA",
+      "name": "Bannerghatta Apollo Care Access",
+      "latitude": 12.8948,
+      "longitude": 77.5976
+    },
+    "INT-JAYANAGAR": {
+      "id": "INT-JAYANAGAR",
+      "name": "Jayanagar 4th Block / RV Road",
+      "latitude": 12.925,
+      "longitude": 77.5938
+    }
+  },
+  "edges": [
+    {
+      "id": "SEG-CORP-RICH",
+      "u": "INT-CORP-CIRCLE",
+      "v": "INT-RICHMOND",
+      "name": "Kasturba & Raja Ram Mohan Roy Road",
+      "highway": "primary",
+      "distance_km": 1.305,
+      "free_speed_kmh": 50,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.5877,
+          12.9698
+        ],
+        [
+          77.591,
+          12.9685
+        ],
+        [
+          77.5955,
+          12.9672
+        ],
+        [
+          77.5992,
+          12.9664
+        ]
+      ]
+    },
+    {
+      "id": "SEG-RICH-MG",
+      "u": "INT-RICHMOND",
+      "v": "INT-MG-BRG",
+      "name": "Residency Road to MG Road Connector",
+      "highway": "primary",
+      "distance_km": 1.227,
+      "free_speed_kmh": 45,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.5992,
+          12.9664
+        ],
+        [
+          77.6025,
+          12.9695
+        ],
+        [
+          77.605,
+          12.972
+        ],
+        [
+          77.6074,
+          12.974
+        ]
+      ]
+    },
+    {
+      "id": "SEG-CORP-MG",
+      "u": "INT-CORP-CIRCLE",
+      "v": "INT-MG-BRG",
+      "name": "Kasturba & Cubbon Park Arterial",
+      "highway": "primary",
+      "distance_km": 2.1899,
+      "free_speed_kmh": 48,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.5877,
+          12.9698
+        ],
+        [
+          77.595,
+          12.972
+        ],
+        [
+          77.601,
+          12.973
+        ],
+        [
+          77.6074,
+          12.974
+        ]
+      ]
+    },
+    {
+      "id": "SEG-RICH-VIC",
+      "u": "INT-RICHMOND",
+      "v": "INT-VICTORIA",
+      "name": "Lalbagh Fort Road Link",
+      "highway": "primary",
+      "distance_km": 2.6009,
+      "free_speed_kmh": 45,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.5992,
+          12.9664
+        ],
+        [
+          77.59,
+          12.964
+        ],
+        [
+          77.582,
+          12.963
+        ],
+        [
+          77.5756,
+          12.9634
+        ]
+      ]
+    },
+    {
+      "id": "SEG-RICH-KORAMANGALA",
+      "u": "INT-RICHMOND",
+      "v": "INT-KORAMANGALA",
+      "name": "Hosur Main Road Express",
+      "highway": "trunk",
+      "distance_km": 4.3399,
+      "free_speed_kmh": 50,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.5992,
+          12.9664
+        ],
+        [
+          77.608,
+          12.955
+        ],
+        [
+          77.615,
+          12.945
+        ],
+        [
+          77.6221,
+          12.9344
+        ]
+      ]
+    },
+    {
+      "id": "SEG-MAJESTIC-VASANTH",
+      "u": "INT-MAJESTIC",
+      "v": "INT-VASANTH",
+      "name": "Palace Road Connector",
+      "highway": "primary",
+      "distance_km": 2.8687,
+      "free_speed_kmh": 45,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.5729,
+          12.9774
+        ],
+        [
+          77.585,
+          12.982
+        ],
+        [
+          77.597,
+          12.988
+        ]
+      ]
+    },
+    {
+      "id": "SEG-VIC-RRNAGAR",
+      "u": "INT-VICTORIA",
+      "v": "INT-RRNAGAR",
+      "name": "Mysore Road Arterial",
+      "highway": "trunk",
+      "distance_km": 7.3593,
+      "free_speed_kmh": 50,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.5756,
+          12.9634
+        ],
+        [
+          77.555,
+          12.952
+        ],
+        [
+          77.535,
+          12.938
+        ],
+        [
+          77.518,
+          12.9285
+        ]
+      ]
+    },
+    {
+      "id": "SEG-MG-TRINITY",
+      "u": "INT-MG-BRG",
+      "v": "INT-TRINITY",
+      "name": "MG Road Central Arterial",
+      "highway": "primary",
+      "distance_km": 1.3785,
+      "free_speed_kmh": 50,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.6074,
+          12.974
+        ],
+        [
+          77.6115,
+          12.9735
+        ],
+        [
+          77.616,
+          12.9728
+        ],
+        [
+          77.62,
+          12.9723
+        ]
+      ]
+    },
+    {
+      "id": "SEG-TRINITY-INDIRA",
+      "u": "INT-TRINITY",
+      "v": "INT-INDIRA-100FT",
+      "name": "Old Airport & 100ft Road Link",
+      "highway": "primary",
+      "distance_km": 2.3554,
+      "free_speed_kmh": 50,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.62,
+          12.9723
+        ],
+        [
+          77.6265,
+          12.9745
+        ],
+        [
+          77.633,
+          12.9765
+        ],
+        [
+          77.6408,
+          12.9784
+        ]
+      ]
+    },
+    {
+      "id": "SEG-TRINITY-KORAMANGALA",
+      "u": "INT-TRINITY",
+      "v": "INT-KORAMANGALA",
+      "name": "Intermediate Ring Road Expressway",
+      "highway": "trunk",
+      "distance_km": 4.4863,
+      "free_speed_kmh": 55,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.62,
+          12.9723
+        ],
+        [
+          77.625,
+          12.96
+        ],
+        [
+          77.628,
+          12.948
+        ],
+        [
+          77.6221,
+          12.9344
+        ]
+      ]
+    },
+    {
+      "id": "SEG-KORAMANGALA-SILK",
+      "u": "INT-KORAMANGALA",
+      "v": "INT-SILKBOARD",
+      "name": "Hosur Road South Corridor",
+      "highway": "trunk",
+      "distance_km": 1.8742,
+      "free_speed_kmh": 45,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.6221,
+          12.9344
+        ],
+        [
+          77.623,
+          12.926
+        ],
+        [
+          77.6234,
+          12.9176
+        ]
+      ]
+    },
+    {
+      "id": "SEG-CORP-VIC",
+      "u": "INT-CORP-CIRCLE",
+      "v": "INT-VICTORIA",
+      "name": "Fort Road Trauma Access Link",
+      "highway": "secondary",
+      "distance_km": 1.493,
+      "free_speed_kmh": 40,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.5877,
+          12.9698
+        ],
+        [
+          77.582,
+          12.9665
+        ],
+        [
+          77.578,
+          12.9645
+        ],
+        [
+          77.5756,
+          12.9634
+        ]
+      ]
+    },
+    {
+      "id": "SEG-CORP-MAJESTIC",
+      "u": "INT-CORP-CIRCLE",
+      "v": "INT-MAJESTIC",
+      "name": "Seshadri Road Central Transit",
+      "highway": "primary",
+      "distance_km": 1.8167,
+      "free_speed_kmh": 40,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.5877,
+          12.9698
+        ],
+        [
+          77.5815,
+          12.9735
+        ],
+        [
+          77.5755,
+          12.976
+        ],
+        [
+          77.5729,
+          12.9774
+        ]
+      ]
+    },
+    {
+      "id": "SEG-MAJESTIC-VIC",
+      "u": "INT-MAJESTIC",
+      "v": "INT-VICTORIA",
+      "name": "Tank Bund & City Market Bypass",
+      "highway": "secondary",
+      "distance_km": 1.5866,
+      "free_speed_kmh": 35,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.5729,
+          12.9774
+        ],
+        [
+          77.5738,
+          12.9705
+        ],
+        [
+          77.5756,
+          12.9634
+        ]
+      ]
+    },
+    {
+      "id": "SEG-MG-VASANTH",
+      "u": "INT-MG-BRG",
+      "v": "INT-VASANTH",
+      "name": "Cubbon Park & Cunningham Corridor",
+      "highway": "primary",
+      "distance_km": 1.9269,
+      "free_speed_kmh": 50,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.6074,
+          12.974
+        ],
+        [
+          77.603,
+          12.981
+        ],
+        [
+          77.597,
+          12.988
+        ]
+      ]
+    },
+    {
+      "id": "SEG-VASANTH-HEBBAL",
+      "u": "INT-VASANTH",
+      "v": "INT-HEBBAL",
+      "name": "Bellary Road Elevated Airport Express",
+      "highway": "trunk",
+      "distance_km": 5.3163,
+      "free_speed_kmh": 65,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.597,
+          12.988
+        ],
+        [
+          77.5965,
+          13.005
+        ],
+        [
+          77.597,
+          13.0358
+        ]
+      ]
+    },
+    {
+      "id": "SEG-INDIRA-WHITEFIELD",
+      "u": "INT-INDIRA-100FT",
+      "v": "INT-WHITEFIELD",
+      "name": "Old Madras & ITPL High-Tech Corridor",
+      "highway": "trunk",
+      "distance_km": 10.1878,
+      "free_speed_kmh": 55,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.6408,
+          12.9784
+        ],
+        [
+          77.67,
+          12.98
+        ],
+        [
+          77.705,
+          12.982
+        ],
+        [
+          77.7345,
+          12.9855
+        ]
+      ]
+    },
+    {
+      "id": "SEG-CORP-ANIL",
+      "u": "INT-CORP-CIRCLE",
+      "v": "INT-ANIL-KUMBLE",
+      "name": "Kasturba Rd (CBD Direct)",
+      "highway": "primary",
+      "distance_km": 1.4421,
+      "free_speed_kmh": 34,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.5877,
+          12.9698
+        ],
+        [
+          77.5935,
+          12.9728
+        ],
+        [
+          77.5996,
+          12.9756
+        ]
+      ]
+    },
+    {
+      "id": "SEG-ANIL-MG",
+      "u": "INT-ANIL-KUMBLE",
+      "v": "INT-MG-BRG",
+      "name": "MG Road Central Stretch",
+      "highway": "primary",
+      "distance_km": 0.8637,
+      "free_speed_kmh": 34,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.5996,
+          12.9756
+        ],
+        [
+          77.6035,
+          12.9748
+        ],
+        [
+          77.6074,
+          12.974
+        ]
+      ]
+    },
+    {
+      "id": "SEG-ANIL-VASANTH",
+      "u": "INT-ANIL-KUMBLE",
+      "v": "INT-VASANTH",
+      "name": "Minsk Square & Queens Rd Express",
+      "highway": "primary",
+      "distance_km": 1.4077,
+      "free_speed_kmh": 58,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.5996,
+          12.9756
+        ],
+        [
+          77.5982,
+          12.9815
+        ],
+        [
+          77.597,
+          12.988
+        ]
+      ]
+    },
+    {
+      "id": "SEG-RICH-SHIVAJI",
+      "u": "INT-RICHMOND",
+      "v": "INT-SHIVAJI",
+      "name": "Richmond Flyover & Dickenson Bypass",
+      "highway": "primary",
+      "distance_km": 2.561,
+      "free_speed_kmh": 60,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.5992,
+          12.9664
+        ],
+        [
+          77.6085,
+          12.9715
+        ],
+        [
+          77.6065,
+          12.9785
+        ],
+        [
+          77.6035,
+          12.983
+        ]
+      ]
+    },
+    {
+      "id": "SEG-MG-SHIVAJI",
+      "u": "INT-MG-BRG",
+      "v": "INT-SHIVAJI",
+      "name": "Kamaraj & Lady Curzon Connector",
+      "highway": "secondary",
+      "distance_km": 1.0905,
+      "free_speed_kmh": 36,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.6074,
+          12.974
+        ],
+        [
+          77.6058,
+          12.9788
+        ],
+        [
+          77.6035,
+          12.983
+        ]
+      ]
+    },
+    {
+      "id": "SEG-SHIVAJI-VASANTH",
+      "u": "INT-SHIVAJI",
+      "v": "INT-VASANTH",
+      "name": "Lady Curzon & Cunningham Hospital Link",
+      "highway": "primary",
+      "distance_km": 0.8974,
+      "free_speed_kmh": 52,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.6035,
+          12.983
+        ],
+        [
+          77.6002,
+          12.9856
+        ],
+        [
+          77.597,
+          12.988
+        ]
+      ]
+    },
+    {
+      "id": "SEG-TRINITY-ULSOOR",
+      "u": "INT-TRINITY",
+      "v": "INT-ULSOOR",
+      "name": "Halasuru Lake Express Link",
+      "highway": "primary",
+      "distance_km": 1.0425,
+      "free_speed_kmh": 58,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.62,
+          12.9723
+        ],
+        [
+          77.6225,
+          12.9768
+        ],
+        [
+          77.624,
+          12.9808
+        ]
+      ]
+    },
+    {
+      "id": "SEG-ULSOOR-SHIVAJI",
+      "u": "INT-ULSOOR",
+      "v": "INT-SHIVAJI",
+      "name": "Ulsoor Lake Perimeter Bypass",
+      "highway": "primary",
+      "distance_km": 2.2363,
+      "free_speed_kmh": 55,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.624,
+          12.9808
+        ],
+        [
+          77.6145,
+          12.9822
+        ],
+        [
+          77.6035,
+          12.983
+        ]
+      ]
+    },
+    {
+      "id": "SEG-INDIRA-ULSOOR",
+      "u": "INT-INDIRA-100FT",
+      "v": "INT-ULSOOR",
+      "name": "CMH Road Express Corridor",
+      "highway": "primary",
+      "distance_km": 1.8401,
+      "free_speed_kmh": 56,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.6408,
+          12.9784
+        ],
+        [
+          77.632,
+          12.9795
+        ],
+        [
+          77.624,
+          12.9808
+        ]
+      ]
+    },
+    {
+      "id": "SEG-KORAMANGALA-INDIRA",
+      "u": "INT-KORAMANGALA",
+      "v": "INT-INDIRA-100FT",
+      "name": "Domlur Inner Ring Flyover",
+      "highway": "trunk",
+      "distance_km": 5.3149,
+      "free_speed_kmh": 62,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.6221,
+          12.9344
+        ],
+        [
+          77.631,
+          12.952
+        ],
+        [
+          77.6375,
+          12.966
+        ],
+        [
+          77.6408,
+          12.9784
+        ]
+      ]
+    },
+    {
+      "id": "SEG-RR-SILK",
+      "u": "INT-RRNAGAR",
+      "v": "INT-SILKBOARD",
+      "name": "Outer Ring & NICE Expressway Bypass",
+      "highway": "trunk",
+      "distance_km": 11.9056,
+      "free_speed_kmh": 68,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.518,
+          12.9285
+        ],
+        [
+          77.55,
+          12.912
+        ],
+        [
+          77.588,
+          12.914
+        ],
+        [
+          77.6234,
+          12.9176
+        ]
+      ]
+    },
+    {
+      "id": "SEG-MAJESTIC-MALLESWARAM",
+      "u": "INT-MAJESTIC",
+      "v": "INT-MALLESWARAM",
+      "name": "Sampige & Sankey Arterial",
+      "highway": "primary",
+      "distance_km": 3.0058,
+      "free_speed_kmh": 46,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.5729,
+          12.9774
+        ],
+        [
+          77.5685,
+          12.9905
+        ],
+        [
+          77.5643,
+          13.0031
+        ]
+      ]
+    },
+    {
+      "id": "SEG-MALLESWARAM-HEBBAL",
+      "u": "INT-MALLESWARAM",
+      "v": "INT-HEBBAL",
+      "name": "Sadashivanagar & CV Raman Rd",
+      "highway": "primary",
+      "distance_km": 5.0777,
+      "free_speed_kmh": 54,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.5643,
+          13.0031
+        ],
+        [
+          77.579,
+          13.0185
+        ],
+        [
+          77.597,
+          13.0358
+        ]
+      ]
+    },
+    {
+      "id": "SEG-MALLESWARAM-VASANTH",
+      "u": "INT-MALLESWARAM",
+      "v": "INT-VASANTH",
+      "name": "Sankey Road Hospital Corridor",
+      "highway": "primary",
+      "distance_km": 3.9214,
+      "free_speed_kmh": 48,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.5643,
+          13.0031
+        ],
+        [
+          77.5805,
+          12.996
+        ],
+        [
+          77.597,
+          12.988
+        ]
+      ]
+    },
+    {
+      "id": "SEG-SILK-JAYADEVA",
+      "u": "INT-SILKBOARD",
+      "v": "INT-JAYADEVA",
+      "name": "Outer Ring BTM Flyover",
+      "highway": "trunk",
+      "distance_km": 2.6479,
+      "free_speed_kmh": 52,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.6234,
+          12.9176
+        ],
+        [
+          77.611,
+          12.9168
+        ],
+        [
+          77.599,
+          12.9165
+        ]
+      ]
+    },
+    {
+      "id": "SEG-JAYADEVA-JAYANAGAR",
+      "u": "INT-JAYADEVA",
+      "v": "INT-JAYANAGAR",
+      "name": "100ft Ring Rd Jayanagar Connector",
+      "highway": "primary",
+      "distance_km": 1.1014,
+      "free_speed_kmh": 46,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.599,
+          12.9165
+        ],
+        [
+          77.596,
+          12.921
+        ],
+        [
+          77.5938,
+          12.925
+        ]
+      ]
+    },
+    {
+      "id": "SEG-JAYANAGAR-RICHMOND",
+      "u": "INT-JAYANAGAR",
+      "v": "INT-RICHMOND",
+      "name": "Lalbagh Siddapura Arterial",
+      "highway": "primary",
+      "distance_km": 4.6416,
+      "free_speed_kmh": 44,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.5938,
+          12.925
+        ],
+        [
+          77.596,
+          12.9455
+        ],
+        [
+          77.5992,
+          12.9664
+        ]
+      ]
+    },
+    {
+      "id": "SEG-JAYADEVA-BANNERGHATTA",
+      "u": "INT-JAYADEVA",
+      "v": "INT-BANNERGHATTA",
+      "name": "Bannerghatta Road Hospital Corridor",
+      "highway": "primary",
+      "distance_km": 2.4178,
+      "free_speed_kmh": 48,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.599,
+          12.9165
+        ],
+        [
+          77.5982,
+          12.9055
+        ],
+        [
+          77.5976,
+          12.8948
+        ]
+      ]
+    },
+    {
+      "id": "SEG-BANNERGHATTA-RRNAGAR",
+      "u": "INT-BANNERGHATTA",
+      "v": "INT-RRNAGAR",
+      "name": "NICE South Peripheral Link",
+      "highway": "trunk",
+      "distance_km": 9.8112,
+      "free_speed_kmh": 64,
+      "oneway": false,
+      "waypoints": [
+        [
+          77.5976,
+          12.8948
+        ],
+        [
+          77.558,
+          12.898
+        ],
+        [
+          77.518,
+          12.9285
+        ]
+      ]
+    }
+  ]
+}

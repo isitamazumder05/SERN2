@@ -1,9 +1,13 @@
 # SERN Backend Production Container
+# Build from repository root: docker build -f backend/Dockerfile -t sern2-backend .
 FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
-# Install system dependencies for GIS and geospatial libraries
+# Install system dependencies for PostgreSQL client libs and healthcheck probe
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc \
     g++ \
@@ -15,12 +19,22 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY backend/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy ML model artifacts and backend source
+# Copy ML inference package and trained artifact (read-only) + backend source
+COPY AccidentDetectionML/ml_module /app/AccidentDetectionML/ml_module
 COPY AccidentDetectionML/models /app/AccidentDetectionML/models
 COPY backend /app/backend
 
+# Create non-root runtime user and prepare writable uploads directory
+RUN groupadd --system sern && useradd --system --gid sern --home /app sern \
+    && mkdir -p /app/backend/uploads \
+    && chown -R sern:sern /app
+
 WORKDIR /app/backend
+USER sern
 
 EXPOSE 8000
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD curl -fsS http://127.0.0.1:8000/api/health || exit 1
+
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]

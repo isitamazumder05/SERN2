@@ -1,0 +1,177 @@
+.parallax-canvas {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.parallax-canvas__atmosphere {
+  position: absolute;
+  inset: 0;
+  background-image: var(--dusk-backdrop);
+  z-index: 0;
+}
+
+.parallax-layer {
+  position: absolute;
+  inset: -4% -3%;
+  will-change: transform;
+  transform: translate3d(
+    calc(var(--parallax-px, 0px) * var(--p-pointer, 0)),
+    calc(var(--parallax-sy, 0px) * calc(var(--p-scroll, 0) * -1) + var(--parallax-py, 0px) * var(--p-pointer, 0)),
+    0
+  );
+}
+
+.parallax-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.road-grid path {
+  fill: none;
+  stroke: var(--road-line);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.hex-backdrop polygon {
+  fill: none;
+  stroke: var(--border-subtle);
+  stroke-width: 1.1;
+}
+
+.medical-cross--coral {
+  fill: var(--cross-tint);
+  stroke: none;
+}
+
+.medical-cross--lavender {
+  fill: var(--cross-tint-lavender);
+  stroke: none;
+}
+
+.medical-cross.is-outlined {
+  fill: transparent;
+  stroke: var(--border-subtle);
+  stroke-width: 1.3;
+}
+
+.hex-cell {
+  fill: transparent;
+  stroke-width: 1.25;
+}
+
+.hex-cell--lavender {
+  stroke: var(--hex-stroke-lavender);
+}
+
+.hex-cell--lavender.is-filled {
+  fill: var(--hex-fill-lavender);
+}
+
+.hex-cell--coral {
+  stroke: var(--hex-stroke-coral);
+}
+
+.hex-cell--coral.is-filled {
+  fill: var(--hex-fill-coral);
+}
+
+.hex-node {
+  fill: var(--bg-canvas);
+  stroke-width: 1.5;
+}
+
+.hex-node--lavender {
+  stroke: var(--accent-lavender);
+}
+
+.hex-node--coral {
+  stroke: var(--accent-coral);
+}
+
+.corridor-trail {
+  fill: none;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-dasharray: 12 18;
+  opacity: 0.55;
+  animation: corridor-flow 16s linear infinite;
+}
+
+.corridor-trail--lavender {
+  stroke: var(--accent-lavender);
+}
+
+.corridor-trail--coral {
+  stroke: var(--accent-coral);
+  animation-duration: 13s;
+  animation-direction: reverse;
+}
+
+.symbol-badge--lavender {
+  color: var(--accent-lavender);
+}
+
+.symbol-badge--coral {
+  color: var(--accent-coral);
+}
+
+.pin-pulse {
+  opacity: 0.72;
+}
+
+.pin-pulse--lavender {
+  fill: var(--accent-lavender);
+}
+
+.pin-pulse--coral {
+  fill: var(--accent-coral);
+}
+
+.parallax-canvas__scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--hero-scrim);
+  z-index: 2;
+}
+
+@keyframes corridor-flow {
+  from {
+    stroke-dashoffset: 240;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (max-width: 900px) {
+  .parallax-layer--icons {
+    opacity: 0.72;
+  }
+}
+
+@media (max-width: 640px) {
+  .parallax-layer--network {
+    opacity: 0.75;
+  }
+
+  .parallax-layer--icons {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .corridor-trail {
+    animation: none;
+    stroke-dasharray: none;
+    opacity: 0.32;
+  }
+
+  .parallax-layer {
+    transform: none !important;
+  }
+}

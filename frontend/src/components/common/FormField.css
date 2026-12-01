@@ -1,0 +1,113 @@
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.form-field__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.form-field__req {
+  color: var(--accent-coral);
+}
+
+.form-field__control {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.form-field__icon {
+  position: absolute;
+  left: 14px;
+  color: var(--text-muted);
+  display: inline-flex;
+  pointer-events: none;
+  transition: color var(--duration-fast) var(--ease-standard);
+}
+
+.form-field__input {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-canvas-elevated);
+  color: var(--text-primary);
+  font-size: 0.94rem;
+  transition:
+    border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard);
+}
+
+.form-field__input.has-icon {
+  padding-left: 42px;
+}
+
+.form-field__input.has-toggle {
+  padding-right: 44px;
+}
+
+.form-field__input::placeholder {
+  color: var(--text-muted);
+}
+
+.form-field__input:hover:not(:disabled) {
+  border-color: var(--accent-lavender);
+}
+
+.form-field__input:focus {
+  outline: none;
+  border-color: var(--accent-lavender);
+  box-shadow: 0 0 0 3px var(--accent-lavender-soft);
+}
+
+.form-field.has-error .form-field__input {
+  border-color: var(--accent-coral);
+}
+
+.form-field.has-error .form-field__input:focus {
+  box-shadow: 0 0 0 3px var(--accent-coral-soft);
+}
+
+.form-field__toggle {
+  position: absolute;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    color var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard);
+}
+
+.form-field__toggle:hover {
+  color: var(--text-primary);
+  background: var(--bg-surface-soft);
+}
+
+.form-field__hint {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.form-field__error {
+  font-size: 0.79rem;
+  color: var(--status-error);
+  font-weight: 500;
+  line-height: 1.4;
+}

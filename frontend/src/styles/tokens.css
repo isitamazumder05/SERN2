@@ -1,0 +1,151 @@
+:root {
+  /* Typography */
+  --font-display: 'Space Grotesk', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Spacing & Radius */
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 28px;
+  --radius-pill: 9999px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --duration-fast: 180ms;
+  --duration-base: 280ms;
+  --duration-slow: 520ms;
+
+  /* Container */
+  --container-max: 1200px;
+}
+
+/* Light Theme — Inspired by SERN Healthcare Network Visual Identity */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  --bg-canvas: #fafbfd;
+  --bg-canvas-elevated: #ffffff;
+  --bg-surface-soft: #f3f2f8;
+  --bg-surface-glass: rgba(255, 255, 255, 0.84);
+  --bg-surface-glass-strong: rgba(255, 255, 255, 0.94);
+  --bg-nav: rgba(250, 251, 253, 0.78);
+
+  --text-primary: #141829;
+  --text-secondary: #484f69;
+  --text-muted: #575e78;
+  --text-on-accent: #ffffff;
+
+  /* Coral / Crimson Emergency Pulse + Lavender Network Indigo */
+  --accent-coral: #d64555;
+  --accent-coral-hover: #be3343;
+  --accent-coral-soft: rgba(214, 69, 85, 0.10);
+  --accent-coral-glow: rgba(225, 91, 100, 0.22);
+
+  --accent-lavender: #6455a6;
+  --accent-lavender-hover: #534592;
+  --accent-lavender-soft: rgba(100, 85, 166, 0.10);
+  --accent-lavender-glow: rgba(139, 125, 200, 0.22);
+
+  --accent-rose: #e37d82;
+  --status-live: #15805d;
+  --status-live-bg: rgba(21, 128, 93, 0.10);
+  --status-warn: #b45309;
+  --status-warn-bg: rgba(180, 83, 9, 0.10);
+  --status-error: #b91c1c;
+  --status-error-bg: rgba(185, 28, 28, 0.08);
+
+  --border-subtle: rgba(100, 85, 166, 0.14);
+  --border-strong: rgba(100, 85, 166, 0.26);
+  --border-glass: rgba(255, 255, 255, 0.85);
+
+  --shadow-sm: 0 4px 16px -6px rgba(32, 29, 64, 0.08);
+  --shadow-md: 0 18px 44px -18px rgba(32, 29, 64, 0.12);
+  --shadow-lg: 0 28px 70px -24px rgba(32, 29, 64, 0.16);
+  --shadow-cta: 0 12px 28px -10px rgba(214, 69, 85, 0.42);
+
+  /* Hero backdrop scrim & atmospheric gradients */
+  --hero-scrim: radial-gradient(
+    ellipse 54% 48% at 50% 48%,
+    rgba(250, 251, 253, 0.86) 0%,
+    rgba(250, 251, 253, 0.56) 52%,
+    rgba(250, 251, 253, 0.04) 84%
+  );
+  --dusk-backdrop:
+    radial-gradient(circle at 18% 22%, rgba(139, 125, 200, 0.11), transparent 45%),
+    radial-gradient(circle at 82% 28%, rgba(227, 125, 130, 0.12), transparent 42%),
+    radial-gradient(circle at 50% 88%, rgba(100, 85, 166, 0.07), transparent 50%);
+
+  --hex-stroke-lavender: rgba(100, 85, 166, 0.28);
+  --hex-stroke-coral: rgba(214, 69, 85, 0.30);
+  --hex-fill-lavender: rgba(100, 85, 166, 0.05);
+  --hex-fill-coral: rgba(214, 69, 85, 0.06);
+  --cross-tint: rgba(214, 69, 85, 0.08);
+  --cross-tint-lavender: rgba(100, 85, 166, 0.07);
+  --road-line: rgba(100, 85, 166, 0.13);
+}
+
+/* Dark Theme — Inspired by Dusk Atmospheric Backdrop & Translucent Panel Language */
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg-canvas: #0b101c;
+  --bg-canvas-elevated: #131b2e;
+  --bg-surface-soft: #101727;
+  --bg-surface-glass: rgba(18, 25, 42, 0.74);
+  --bg-surface-glass-strong: rgba(22, 30, 50, 0.88);
+  --bg-nav: rgba(11, 16, 28, 0.76);
+
+  --text-primary: #f3f5fb;
+  --text-secondary: #b6bfd6;
+  --text-muted: #98a4c2;
+  --text-on-accent: #ffffff;
+
+  --accent-coral: #f06470;
+  --accent-coral-hover: #f57984;
+  --accent-coral-soft: rgba(240, 100, 112, 0.14);
+  --accent-coral-glow: rgba(240, 100, 112, 0.32);
+
+  --accent-lavender: #9b8fe8;
+  --accent-lavender-hover: #afa5ef;
+  --accent-lavender-soft: rgba(155, 143, 232, 0.14);
+  --accent-lavender-glow: rgba(155, 143, 232, 0.28);
+
+  --accent-rose: #f39398;
+  --status-live: #34d399;
+  --status-live-bg: rgba(52, 211, 153, 0.14);
+  --status-warn: #fbbf24;
+  --status-warn-bg: rgba(251, 191, 36, 0.14);
+  --status-error: #fca5a5;
+  --status-error-bg: rgba(248, 113, 113, 0.14);
+
+  --border-subtle: rgba(182, 191, 214, 0.12);
+  --border-strong: rgba(182, 191, 214, 0.24);
+  --border-glass: rgba(255, 255, 255, 0.10);
+
+  --shadow-sm: 0 6px 20px -6px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 20px 50px -18px rgba(0, 0, 0, 0.62);
+  --shadow-lg: 0 32px 80px -24px rgba(0, 0, 0, 0.74);
+  --shadow-cta: 0 14px 32px -10px rgba(240, 100, 112, 0.48);
+
+  --hero-scrim: radial-gradient(
+    ellipse 54% 48% at 50% 48%,
+    rgba(11, 16, 28, 0.84) 0%,
+    rgba(11, 16, 28, 0.54) 54%,
+    rgba(11, 16, 28, 0.06) 86%
+  );
+  --dusk-backdrop:
+    radial-gradient(circle at 18% 18%, rgba(155, 143, 232, 0.16), transparent 46%),
+    radial-gradient(circle at 84% 24%, rgba(240, 100, 112, 0.16), transparent 44%),
+    radial-gradient(circle at 52% 90%, rgba(217, 130, 104, 0.10), transparent 52%);
+
+  --hex-stroke-lavender: rgba(155, 143, 232, 0.30);
+  --hex-stroke-coral: rgba(240, 100, 112, 0.34);
+  --hex-fill-lavender: rgba(155, 143, 232, 0.06);
+  --hex-fill-coral: rgba(240, 100, 112, 0.07);
+  --cross-tint: rgba(240, 100, 112, 0.08);
+  --cross-tint-lavender: rgba(155, 143, 232, 0.07);
+  --road-line: rgba(182, 191, 214, 0.14);
+}

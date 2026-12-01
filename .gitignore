@@ -1,0 +1,9 @@
+# Staging environment secrets (never commit)
+.env.staging
+.env.staging.*
+
+# E2E & CI temporary artifacts
+e2e/node_modules/
+e2e/playwright-report/
+e2e/test-results/
+staging-compose.log

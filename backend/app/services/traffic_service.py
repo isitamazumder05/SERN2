@@ -659,6 +659,11 @@ class TrafficService:
         return cls._intersections.get(intersection_id)
 
     @classmethod
+    def get_active_corridors(cls) -> List[Dict[str, Any]]:
+        """Returns all active emergency green corridors."""
+        return list(cls._active_corridors.values())
+
+    @classmethod
     def find_closest_intersection(cls, lat: float, lon: float) -> Tuple[str, float]:
         """Finds closest graph node to given coordinates and returns (node_id, distance_km)."""
         closest_id = "INT-MG-CORP"
@@ -687,7 +692,7 @@ class TrafficService:
         start_node: str,
         end_node: str,
         strategy: str = "CONGESTION_AWARE"
-    ) -> Tuple[List[Dict[str, Any]], float, float, float, List[str], List[Dict[str, Any]]]:
+    ) -> Tuple[List[Dict[str, Any]], float, float, float, List[str], List[Dict[str, Any]], List[Dict[str, Any]]]:
         """
         Executes Dijkstra's algorithm on the OpenStreetMap arterial road graph
         using the specified routing strategy cost metric:
