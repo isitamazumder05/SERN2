@@ -521,3 +521,52 @@ def test_m9_ws_authorization_filtering_blocks_cross_resource_events(db_session):
         db_session, "INCIDENT_UPDATED", {"reporter_user_id": eco["citizen"].id}, None
     )
     assert ws_manager._is_authorized(db_session, citizen_principal, "INCIDENT_UPDATED", ev_c1_ctx)
+
+
+def test_m14_websocket_ticket_redacted_from_backend_and_nginx_logs(client, db_session, caplog):
+    import logging
+    from pathlib import Path
+    from app.utils.log_redaction import SensitiveQueryParamFilter, redact_sensitive_query_params
+
+    # 1. Unit check on Uvicorn-style access LogRecord (args[2] holds full_path with query string)
+    flt = SensitiveQueryParamFilter()
+    rec = logging.LogRecord(
+        name="uvicorn.access",
+        level=logging.INFO,
+        pathname=__file__,
+        lineno=1,
+        msg='%s - "%s %s HTTP/%s" %d',
+        args=("127.0.0.1:51234", "GET", "/api/ws?ticket=raw-secret-ws-ticket-999", "1.1", 101),
+        exc_info=None,
+    )
+    assert flt.filter(rec) is True
+    formatted = rec.getMessage()
+    assert "raw-secret-ws-ticket-999" not in formatted
+    assert "/api/ws?ticket=[REDACTED]" in formatted
+    assert "101" in formatted
+
+    # Preserves non-sensitive query params while redacting ticket/token
+    assert (
+        redact_sensitive_query_params("/api/v1/incidents?status=VERIFIED&ticket=abc123&limit=10")
+        == "/api/v1/incidents?status=VERIFIED&ticket=[REDACTED]&limit=10"
+    )
+
+    # 2. Live WS ticket + connect never exposes raw ticket in backend logs
+    eco = _create_m9_ecosystem(db_session)
+    ticket_res = client.post("/api/ws/ticket", headers=eco["h_hosp1"])
+    assert ticket_res.status_code == 201
+    raw_ticket = ticket_res.json()["ticket"]
+
+    with caplog.at_level(logging.DEBUG):
+        with client.websocket_connect(f"/api/ws?ticket={raw_ticket}") as ws:
+            hello = ws.receive_json()
+            assert hello["type"] == "CONNECTION_ESTABLISHED"
+
+    for record in caplog.records:
+        assert raw_ticket not in record.getMessage()
+
+    # 3. Nginx config uses redacted log format
+    nginx_conf = (Path(__file__).resolve().parents[2] / "frontend" / "nginx.conf").read_text(encoding="utf-8")
+    assert "map $request_uri $redacted_request_uri" in nginx_conf
+    assert "log_format sern_redacted" in nginx_conf
+    assert "access_log /var/log/nginx/access.log sern_redacted;" in nginx_conf

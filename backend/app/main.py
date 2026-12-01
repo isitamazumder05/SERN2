@@ -9,6 +9,7 @@ from app.database.connection import engine, SessionLocal
 from app.database.base import Base
 from app.database.seed import seed_database_if_empty
 import app.models  # Ensure all SQLAlchemy models are registered
+from app.utils.log_redaction import install_sensitive_log_filters
 from app.routes import (
     health_router,
     accidents_router,
@@ -41,11 +42,13 @@ logging.basicConfig(
     level=getattr(logging, settings.LOG_LEVEL.upper(), logging.INFO),
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
 )
+install_sensitive_log_filters()
 logger = logging.getLogger("sern.app")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    install_sensitive_log_filters()
     is_prod = settings.APP_ENV.strip().lower() == "production"
     if not is_prod:
         # Local/dev convenience: ensure tables exist; production uses Alembic migrations.
