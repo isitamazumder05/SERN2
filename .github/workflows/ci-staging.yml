@@ -46,6 +46,7 @@ jobs:
           RATE_LIMIT_ENABLED: "True"
           CORS_ORIGINS: '["http://localhost:8080"]'
           DATABASE_URL: postgresql+psycopg2://sern_ci:sern_ci_strong_password@localhost:5432/sern_ci
+          DB_SSL_MODE: disable
         run: |
           alembic upgrade head
           alembic current
