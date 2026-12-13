@@ -95,7 +95,7 @@ class ReportExportService:
         writer = csv.writer(buf, lineterminator="\r\n")
         now_str = utc_now().isoformat() + "Z"
 
-        writer.writerow(["# SERN 2.0 Operational Report Export"])
+        writer.writerow(["# SERN Operational Report Export"])
         writer.writerow(["# report_type", report_type, "generated_at_utc", now_str, "exported_by_role", actor.get("role")])
         writer.writerow(["# filters", str({k: str(v) for k, v in filters.items() if v is not None})])
 
@@ -143,19 +143,48 @@ class ReportExportService:
                 start_date=filters.get("start_date"),
                 end_date=filters.get("end_date"),
             )
-            writer.writerow(["section", "metric", "value"])
-            writer.writerow(["incidents", "total", summary["incidents"]["total"]])
-            writer.writerow(["incidents", "verified_count", summary["incidents"]["verified_count"]])
-            writer.writerow(["incidents", "rejected_count", summary["incidents"]["rejected_count"]])
-            writer.writerow(["incidents", "pending_count", summary["incidents"]["pending_count"]])
-            writer.writerow(["incidents", "resolved_count", summary["incidents"]["resolved_count"]])
-            writer.writerow(["emergencies", "total", summary["emergencies"]["total"]])
-            writer.writerow(["emergencies", "completed_count", summary["emergencies"]["completed_count"]])
-            writer.writerow(["fleet", "total", summary["fleet"]["total"]])
-            writer.writerow(["fleet", "active_count", summary["fleet"]["active_count"]])
-            writer.writerow(["hospitals", "total", summary["hospitals"]["total"]])
-            writer.writerow(["hospitals", "general_beds_available", summary["hospitals"]["general_beds_available"]])
-            writer.writerow(["hospitals", "icu_beds_available", summary["hospitals"]["icu_beds_available"]])
+            writer.writerow([
+                "# timezone",
+                summary["filters"]["timezone"],
+                "start_date",
+                summary["filters"]["start_date"] or "ALL",
+                "end_date",
+                summary["filters"]["end_date"] or "ALL",
+            ])
+            writer.writerow([
+                "# dataset",
+                "operational_only_simulations_excluded",
+                "legacy_simulated_incidents_excluded",
+                summary["dataset_integrity"]["legacy_simulated_incidents_excluded"],
+            ])
+            writer.writerow(["section", "metric", "value", "unit", "sample_size", "median", "std_dev", "q1", "q3", "iqr"])
+            writer.writerow(["incidents", "total_operational", summary["incidents"]["total"], "count", "", "", "", "", "", ""])
+            writer.writerow(["incidents", "verified_count", summary["incidents"]["verified_count"], "count", "", "", "", "", "", ""])
+            writer.writerow(["incidents", "rejected_count", summary["incidents"]["rejected_count"], "count", "", "", "", "", "", ""])
+            writer.writerow(["incidents", "pending_count", summary["incidents"]["pending_count"], "count", "", "", "", "", "", ""])
+            writer.writerow(["incidents", "resolved_count", summary["incidents"]["resolved_count"], "count", "", "", "", "", "", ""])
+            writer.writerow(["emergencies", "total", summary["emergencies"]["total"], "count", "", "", "", "", "", ""])
+            writer.writerow(["emergencies", "dispatched_count", summary["emergencies"]["dispatched_count"], "count", "", "", "", "", "", ""])
+            writer.writerow(["emergencies", "completed_count", summary["emergencies"]["completed_count"], "count", "", "", "", "", "", ""])
+            writer.writerow(["fleet", "total", summary["fleet"]["total"], "units", "", "", "", "", "", ""])
+            writer.writerow(["fleet", "active_count", summary["fleet"]["active_count"], "units", "", "", "", "", "", ""])
+            writer.writerow(["fleet", "utilization_rate_percent", summary["fleet"]["utilization_rate_percent"], "percent", "", "", "", "", "", ""])
+            writer.writerow(["hospitals", "total", summary["hospitals"]["total"], "facilities", "", "", "", "", "", ""])
+            writer.writerow(["hospitals", "general_beds_available", summary["hospitals"]["general_beds_available"], "beds", "", "", "", "", "", ""])
+            writer.writerow(["hospitals", "icu_beds_available", summary["hospitals"]["icu_beds_available"], "beds", "", "", "", "", "", ""])
+            for tkey, tval in summary["timing_metrics"].items():
+                writer.writerow([
+                    "timing_metrics",
+                    tkey,
+                    tval["average_minutes"] if tval["average_minutes"] is not None else "",
+                    tval.get("unit", "minutes"),
+                    tval["sample_size"],
+                    tval["median_minutes"] if tval["median_minutes"] is not None else "",
+                    tval["std_dev_minutes"] if tval["std_dev_minutes"] is not None else "",
+                    tval["q1_minutes"] if tval["q1_minutes"] is not None else "",
+                    tval["q3_minutes"] if tval["q3_minutes"] is not None else "",
+                    tval["iqr_minutes"] if tval["iqr_minutes"] is not None else "",
+                ])
         else:
             rows, total = cls._fetch_audits(
                 db,
@@ -198,7 +227,7 @@ class ReportExportService:
 
         now_str = utc_now().strftime("%Y-%m-%d %H:%M:%S UTC")
         pdf.set_font("Helvetica", "B", 15)
-        pdf.cell(0, 9, _pdf_safe_text(f"SERN 2.0 Operational Report - {report_type.upper()}"), new_x="LMARGIN", new_y="NEXT")
+        pdf.cell(0, 9, _pdf_safe_text(f"SERN Operational Report - {report_type.upper()}"), new_x="LMARGIN", new_y="NEXT")
 
         pdf.set_font("Helvetica", "", 9)
         pdf.cell(
@@ -258,16 +287,35 @@ class ReportExportService:
                 end_date=filters.get("end_date"),
             )
             pdf.set_font("Helvetica", "B", 10)
-            pdf.cell(0, 7, "Persisted Operational Summary", new_x="LMARGIN", new_y="NEXT")
+            pdf.cell(
+                0,
+                7,
+                _pdf_safe_text(
+                    f"Operational Summary (UTC | Simulated Excluded: {summary['dataset_integrity']['legacy_simulated_incidents_excluded']})"
+                ),
+                new_x="LMARGIN",
+                new_y="NEXT",
+            )
             pdf.set_font("Helvetica", "", 9)
             lines = [
                 f"Incidents Total: {summary['incidents']['total']} (Verified: {summary['incidents']['verified_count']}, Rejected: {summary['incidents']['rejected_count']}, Pending: {summary['incidents']['pending_count']}, Resolved: {summary['incidents']['resolved_count']})",
                 f"Emergencies Total: {summary['emergencies']['total']} (Dispatched: {summary['emergencies']['dispatched_count']}, Completed: {summary['emergencies']['completed_count']})",
-                f"Ambulance Fleet: {summary['fleet']['total']} total, {summary['fleet']['active_count']} active, {summary['fleet']['stale_or_unreported_location_count']} stale/unreported GPS",
+                f"Ambulance Fleet: {summary['fleet']['total']} total, {summary['fleet']['active_count']} active, {summary['fleet']['utilization_rate_percent']}% utilization, {summary['fleet']['stale_or_unreported_location_count']} stale/unreported GPS",
                 f"Hospitals: {summary['hospitals']['total']} total, General {summary['hospitals']['general_beds_available']}/{summary['hospitals']['general_beds_total']}, ICU {summary['hospitals']['icu_beds_available']}/{summary['hospitals']['icu_beds_total']}, Trauma {summary['hospitals']['trauma_capacity_available']}/{summary['hospitals']['trauma_capacity_total']}",
             ]
             for line in lines:
                 pdf.cell(0, 6, _pdf_safe_text(line, 180), new_x="LMARGIN", new_y="NEXT")
+            pdf.ln(2)
+            pdf.set_font("Helvetica", "B", 9)
+            pdf.cell(0, 6, "Timing Metrics (Unit: minutes, Operational Records Only)", new_x="LMARGIN", new_y="NEXT")
+            pdf.set_font("Helvetica", "", 8)
+            for tkey, tval in summary["timing_metrics"].items():
+                tline = (
+                    f"{tkey}: n={tval['sample_size']}, mean={tval['average_minutes']}, "
+                    f"median={tval['median_minutes']}, sd={tval['std_dev_minutes']}, "
+                    f"q1={tval['q1_minutes']}, q3={tval['q3_minutes']}, iqr={tval['iqr_minutes']}"
+                )
+                pdf.cell(0, 5, _pdf_safe_text(tline, 180), new_x="LMARGIN", new_y="NEXT")
         else:
             rows, total = cls._fetch_audits(
                 db,

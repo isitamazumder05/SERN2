@@ -18,6 +18,7 @@ export function StaffLogin({ onSuccess }) {
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const roleMeta = STAFF_ROLES.find((r) => r.value === selectedRole) || STAFF_ROLES[0]
+  const requiresCredentialId = selectedRole === 'Administrator'
 
   const handleRoleChange = (nextRole) => {
     setSelectedRole(nextRole)
@@ -40,7 +41,7 @@ export function StaffLogin({ onSuccess }) {
     if (!password) {
       errors.password = 'Password is required.'
     }
-    if (!credentialId.trim()) {
+    if (requiresCredentialId && !credentialId.trim()) {
       errors.credentialId = `${roleMeta.idLabel} is required.`
     }
     setFieldErrors(errors)
@@ -58,7 +59,7 @@ export function StaffLogin({ onSuccess }) {
         email,
         password,
         role: selectedRole,
-        credentialId,
+        credentialId: requiresCredentialId ? credentialId : undefined,
       })
       setAuthenticatedSession(response.token, response.user)
       onSuccess?.(response.user)
@@ -138,23 +139,25 @@ export function StaffLogin({ onSuccess }) {
           disabled={isSubmitting}
         />
 
-        <FormField
-          label={roleMeta.idLabel}
-          name="credentialId"
-          type="text"
-          value={credentialId}
-          onChange={(e) => {
-            setCredentialId(e.target.value)
-            clearError('credentialId')
-          }}
-          placeholder={roleMeta.idPlaceholder}
-          autoComplete="off"
-          required
-          icon={BadgeCheck}
-          hint={roleMeta.idHelp}
-          error={fieldErrors.credentialId}
-          disabled={isSubmitting}
-        />
+        {requiresCredentialId && (
+          <FormField
+            label={roleMeta.idLabel}
+            name="credentialId"
+            type="text"
+            value={credentialId}
+            onChange={(e) => {
+              setCredentialId(e.target.value)
+              clearError('credentialId')
+            }}
+            placeholder={roleMeta.idPlaceholder}
+            autoComplete="off"
+            required
+            icon={BadgeCheck}
+            hint={roleMeta.idHelp}
+            error={fieldErrors.credentialId}
+            disabled={isSubmitting}
+          />
+        )}
       </div>
 
       <button type="submit" className="btn btn-primary auth-submit" disabled={isSubmitting}>

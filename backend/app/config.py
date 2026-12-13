@@ -52,6 +52,11 @@ class Settings(BaseSettings):
     POSTGRES_PORT: int = 5432
     POSTGRES_DB: str = "sern_db"
     DATABASE_URL: Optional[str] = None
+    DB_POOL_SIZE: int = 5
+    DB_MAX_OVERFLOW: int = 5
+    DB_POOL_TIMEOUT: int = 30
+    DB_POOL_RECYCLE: int = 1800
+    DB_SSL_MODE: Optional[str] = None
 
     # Twilio Live SMS Notification Credentials
     TWILIO_ACCOUNT_SID: Optional[str] = None
@@ -76,6 +81,7 @@ class Settings(BaseSettings):
     ML_MODEL_PATH: str = str(
         (Path(__file__).resolve().parents[2] / "AccidentDetectionML" / "models" / "accident_detection_final.pkl").resolve()
     )
+    ML_LAZY_LOAD: bool = False
 
     # Dispatch behavior
     AUTO_DISPATCH_ON_VALIDATION: bool = False
@@ -88,6 +94,10 @@ class Settings(BaseSettings):
     LOCATION_STALE_MINUTES: int = 30
     UPLOAD_DIR: str = "uploads"
     MAX_UPLOAD_BYTES: int = 5 * 1024 * 1024
+    STORAGE_BACKEND: str = "local"  # "local" | "supabase"
+    SUPABASE_URL: Optional[str] = None
+    SUPABASE_SERVICE_ROLE_KEY: Optional[str] = None
+    SUPABASE_STORAGE_BUCKET: str = "incident-evidence"
 
     # M6 rate limiting configuration (multi-worker shared DB table by default; optional Redis)
     RATE_LIMIT_ENABLED: bool = True
@@ -183,6 +193,17 @@ class Settings(BaseSettings):
             origins = self.CORS_ORIGINS if isinstance(self.CORS_ORIGINS, list) else [self.CORS_ORIGINS]
             if not origins or any(str(o).strip() == "*" for o in origins):
                 raise ValueError("CORS_ORIGINS must specify explicit origins and must not contain '*' when APP_ENV=production.")
+
+        storage_backend = (self.STORAGE_BACKEND or "local").strip().lower()
+        if storage_backend not in {"local", "supabase"}:
+            raise ValueError("STORAGE_BACKEND must be 'local' or 'supabase'.")
+        if storage_backend == "supabase":
+            if not (self.SUPABASE_URL or "").strip():
+                raise ValueError("SUPABASE_URL is required when STORAGE_BACKEND=supabase.")
+            if not (self.SUPABASE_SERVICE_ROLE_KEY or "").strip():
+                raise ValueError("SUPABASE_SERVICE_ROLE_KEY is required when STORAGE_BACKEND=supabase.")
+            if not (self.SUPABASE_STORAGE_BUCKET or "").strip():
+                raise ValueError("SUPABASE_STORAGE_BUCKET is required when STORAGE_BACKEND=supabase.")
         return self
 
     model_config = SettingsConfigDict(

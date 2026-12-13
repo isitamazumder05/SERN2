@@ -770,7 +770,7 @@ def test_audit_filters_and_csv_pdf_report_exports(client: TestClient, db_session
         assert csv_resp.status_code == 200
         assert "text/csv" in csv_resp.headers["content-type"]
         text = csv_resp.content.decode("utf-8")
-        assert "# SERN 2.0 Operational Report Export" in text
+        assert "# SERN Operational Report Export" in text
         assert cit_u.email not in text
         assert admin_u.email not in text
 
@@ -859,3 +859,145 @@ def test_alembic_0005_hospital_handover_round_trip(tmp_path):
         "handover_at",
         "handover_notes",
     }.issubset(cols)
+
+
+def test_ieee_analytics_statistics_rejected_exclusion_and_utc_filtering(client: TestClient, db_session: Session):
+    from datetime import datetime
+    from urllib.parse import quote
+    from app.services.analytics_service import _compute_timing_stats
+
+    # 1. Statistical helper edge cases: n=0, n=1, n=4
+    s0 = _compute_timing_stats([], "empty")
+    assert s0["sample_size"] == 0 and s0["average_minutes"] is None and s0["median_minutes"] is None
+    assert s0["std_dev_minutes"] is None and s0["iqr_minutes"] is None
+
+    s1 = _compute_timing_stats([7.5], "single")
+    assert s1["sample_size"] == 1 and s1["average_minutes"] == 7.5 and s1["median_minutes"] == 7.5
+    assert s1["std_dev_minutes"] is None and s1["q1_minutes"] == 7.5 and s1["q3_minutes"] == 7.5 and s1["iqr_minutes"] == 0.0
+
+    s4 = _compute_timing_stats([2.0, 4.0, 6.0, 12.0], "multi")
+    assert s4["sample_size"] == 4 and s4["average_minutes"] == 6.0 and s4["median_minutes"] == 5.0
+    assert s4["std_dev_minutes"] is not None and s4["iqr_minutes"] > 0
+
+    _, admin_hdrs = _make_user(db_session, "Administrator")
+    base = datetime(2026, 12, 10, 10, 0, 0)
+
+    # 2. Resolved incidents (2 valid + 1 negative-duration anomaly that must be excluded from timing)
+    res_1 = Incident(
+        reference_code="INC-RES-1",
+        source="CITIZEN_REPORT",
+        category="ROAD_CRASH",
+        severity="HIGH",
+        description="Resolved 1",
+        latitude=12.97,
+        longitude=77.60,
+        status="RESOLVED",
+        created_at=base,
+        verified_at=base + timedelta(minutes=2),
+        dispatch_approved_at=base + timedelta(minutes=4),
+        resolved_at=base + timedelta(minutes=20),
+    )
+    res_2 = Incident(
+        reference_code="INC-RES-2",
+        source="CITIZEN_REPORT",
+        category="ROAD_CRASH",
+        severity="MODERATE",
+        description="Resolved 2",
+        latitude=12.97,
+        longitude=77.60,
+        status="RESOLVED",
+        created_at=base + timedelta(minutes=10),
+        verified_at=base + timedelta(minutes=16),
+        dispatch_approved_at=base + timedelta(minutes=22),
+        resolved_at=base + timedelta(minutes=50),
+    )
+    neg_anom = Incident(
+        reference_code="INC-NEG-1",
+        source="CITIZEN_REPORT",
+        category="OTHER",
+        severity="LOW",
+        description="Negative duration excluded",
+        latitude=12.97,
+        longitude=77.60,
+        status="RESOLVED",
+        created_at=base + timedelta(minutes=30),
+        verified_at=base + timedelta(minutes=25),
+        resolved_at=base + timedelta(minutes=20),
+    )
+    # Rejected incident with verified_at/resolved_at=1 min -> MUST NOT pollute resolved or verified timing
+    rej = Incident(
+        reference_code="INC-REJ-1",
+        source="CITIZEN_REPORT",
+        category="OTHER",
+        severity="LOW",
+        description="Spam rejected",
+        latitude=12.97,
+        longitude=77.60,
+        status="REJECTED",
+        created_at=base + timedelta(minutes=5),
+        verified_at=base + timedelta(minutes=6),
+        resolved_at=base + timedelta(minutes=6),
+    )
+    # Legacy SIMULATED incident -> MUST be excluded from operational metrics
+    sim_legacy = Incident(
+        reference_code="INC-SIM-OLD",
+        source="SIMULATED",
+        category="ROAD_CRASH",
+        severity="CRITICAL",
+        description="Legacy simulated",
+        latitude=12.97,
+        longitude=77.60,
+        status="RESOLVED",
+        created_at=base + timedelta(minutes=1),
+        verified_at=base + timedelta(minutes=2),
+        resolved_at=base + timedelta(minutes=3),
+    )
+    db_session.add_all([res_1, res_2, neg_anom, rej, sim_legacy])
+    db_session.commit()
+
+    # Query with timezone-aware +05:30 bounds covering base (10:00 UTC == 15:30 +05:30)
+    start_ist = quote("2026-12-10T15:00:00+05:30")
+    end_ist = quote("2026-12-10T17:00:00+05:30")
+    resp = client.get(f"/api/v1/analytics/summary?start_date={start_ist}&end_date={end_ist}", headers=admin_hdrs)
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+
+    # Legacy SIMULATED excluded (4 operational incidents, 1 simulated excluded)
+    assert data["incidents"]["total"] == 4
+    assert data["dataset_integrity"]["legacy_simulated_incidents_excluded"] == 1
+    assert data["filters"]["timezone"] == "UTC"
+
+    tm = data["timing_metrics"]
+    # Verification (VERIFIED/RESOLVED only, negative excluded): 2 min and 6 min -> mean=4.0, median=4.0, n=2
+    assert tm["avg_verification_minutes"]["sample_size"] == 2
+    assert tm["avg_verification_minutes"]["average_minutes"] == 4.0
+    assert tm["avg_verification_minutes"]["median_minutes"] == 4.0
+
+    # Rejected decision time: 1 min -> n=1
+    assert tm["avg_rejected_decision_minutes"]["sample_size"] == 1
+    assert tm["avg_rejected_decision_minutes"]["average_minutes"] == 1.0
+
+    # Resolution time (RESOLVED only, REJECTED 1m & negative excluded): 20 min and 40 min -> mean=30.0, median=30.0, n=2
+    assert tm["avg_resolution_minutes"]["sample_size"] == 2
+    assert tm["avg_resolution_minutes"]["average_minutes"] == 30.0
+    assert tm["avg_resolution_minutes"]["median_minutes"] == 30.0
+
+    # Non-mutating dispatch simulate does not alter operational counts
+    sim_resp = client.post(
+        "/api/v1/dispatch/simulate",
+        json={"incident_id": res_1.id, "optimization": "FASTEST"},
+        headers=admin_hdrs,
+    )
+    assert sim_resp.status_code == 200
+
+    # CSV and PDF summary exports include statistical columns, unit, UTC, and simulated exclusion
+    csv_res = client.get(f"/api/v1/reports/export?report_type=summary&format=csv&start_date={start_ist}&end_date={end_ist}", headers=admin_hdrs)
+    assert csv_res.status_code == 200
+    csv_text = csv_res.text
+    assert "minutes" in csv_text
+    assert "median" in csv_text and "iqr" in csv_text
+    assert "legacy_simulated_incidents_excluded,1" in csv_text
+
+    pdf_res = client.get(f"/api/v1/reports/export?report_type=summary&format=pdf&start_date={start_ist}&end_date={end_ist}", headers=admin_hdrs)
+    assert pdf_res.status_code == 200
+    assert pdf_res.content[:4] == b"%PDF"

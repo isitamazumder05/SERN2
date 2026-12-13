@@ -291,3 +291,87 @@ def test_ambulance_staff_provisioning_password_reset_and_deactivation(
         "AMBULANCE_STAFF_DEACTIVATED",
         "AMBULANCE_STAFF_REACTIVATED",
     }.issubset(actions)
+
+
+def test_simplified_ambulance_and_hospital_login_without_credential_id(client, db_session, admin_headers):
+    from app.utils.passwords import hash_password
+
+    amb = Ambulance(
+        registration_number="KA-01-EM-7701",
+        ambulance_code="AMB-SIMP-01",
+        vehicle_type="ALS",
+        latitude=12.97,
+        longitude=77.59,
+        status="AVAILABLE",
+        is_active=True,
+        approval_status="APPROVED",
+    )
+    hosp = Hospital(
+        hospital_code="HOSP-SIMP-01",
+        name="Simplified Login Hospital",
+        address="55 Care Ave",
+        latitude=12.98,
+        longitude=77.60,
+        contact_information="+91-80-55551111",
+        is_active=True,
+        approval_status="APPROVED",
+        availability_status="OPEN",
+    )
+    db_session.add_all([amb, hosp])
+    db_session.flush()
+
+    amb_user = User(
+        name="Simple Medic",
+        email="simple.medic@sern.org",
+        password_hash=hash_password("SimpleMedic!2026"),
+        role="Ambulance Staff",
+        credential_id=amb.registration_number,
+        ambulance_id=amb.id,
+        is_active=True,
+    )
+    hosp_user = User(
+        name="Simple Hosp Desk",
+        email="simple.hosp@sern.org",
+        password_hash=hash_password("SimpleHosp!2026"),
+        role="Hospital Staff",
+        credential_id=hosp.hospital_code,
+        hospital_id=hosp.id,
+        is_active=True,
+    )
+    db_session.add_all([amb_user, hosp_user])
+    db_session.commit()
+
+    # Ambulance Staff logs in with only role, email, and password (no credential_id)
+    amb_login = client.post(
+        "/api/auth/staff-login",
+        json={
+            "email": "simple.medic@sern.org",
+            "password": "SimpleMedic!2026",
+            "role": "Ambulance Staff",
+        },
+    )
+    assert amb_login.status_code == 200, amb_login.text
+    assert amb_login.json()["user"]["ambulance_id"] == amb.id
+
+    # Hospital Staff logs in with only role, email, and password (no credential_id)
+    hosp_login = client.post(
+        "/api/auth/staff-login",
+        json={
+            "email": "simple.hosp@sern.org",
+            "password": "SimpleHosp!2026",
+            "role": "Hospital Staff",
+        },
+    )
+    assert hosp_login.status_code == 200, hosp_login.text
+    assert hosp_login.json()["user"]["hospital_id"] == hosp.id
+
+    # Administrator still requires credential_id
+    admin_missing_id = client.post(
+        "/api/auth/staff-login",
+        json={
+            "email": "admin@sern.org",
+            "password": "AdminPassword!2026",
+            "role": "Administrator",
+        },
+    )
+    assert admin_missing_id.status_code == 400

@@ -236,7 +236,7 @@ class IncidentService:
                     content_type=item["content_type"],
                     data=item["data"],
                 )
-                stored_paths.append(UploadService.resolve_safe_media_path(saved["storage_path"]))
+                stored_paths.append(saved["storage_path"])
                 db.add(
                     IncidentMedia(
                         incident_id=incident.id,
@@ -262,11 +262,7 @@ class IncidentService:
         except Exception:
             db.rollback()
             for p in stored_paths:
-                try:
-                    if p.exists():
-                        p.unlink()
-                except OSError:
-                    pass
+                UploadService.delete_media(str(p))
             raise
 
         refreshed = cls.get_incident_by_id(db, incident.id)
@@ -420,7 +416,7 @@ class IncidentService:
                     content_type=item["content_type"],
                     data=item["data"],
                 )
-                stored_paths.append(UploadService.resolve_safe_media_path(saved["storage_path"]))
+                stored_paths.append(saved["storage_path"])
                 media_row = IncidentMedia(
                     incident_id=incident.id,
                     filename=saved["filename"],
@@ -456,11 +452,7 @@ class IncidentService:
         except Exception:
             db.rollback()
             for p in stored_paths:
-                try:
-                    if p.exists():
-                        p.unlink()
-                except OSError:
-                    pass
+                UploadService.delete_media(str(p))
             raise
 
         return cls.get_incident_by_id(db, incident.id)
@@ -502,7 +494,7 @@ class IncidentService:
                     content_type=item["content_type"],
                     data=item["data"],
                 )
-                stored_paths.append(UploadService.resolve_safe_media_path(saved["storage_path"]))
+                stored_paths.append(saved["storage_path"])
                 db.add(
                     IncidentMedia(
                         incident_id=incident.id,
@@ -547,11 +539,7 @@ class IncidentService:
         except Exception:
             db.rollback()
             for p in stored_paths:
-                try:
-                    if p.exists():
-                        p.unlink()
-                except OSError:
-                    pass
+                UploadService.delete_media(str(p))
             raise
 
         refreshed = cls.get_incident_by_id(db, incident.id)

@@ -107,3 +107,23 @@ export function getStatusExplanation(statusValue) {
   const key = String(statusValue || '').trim().toUpperCase()
   return STATUS_EXPLANATIONS[key] || ''
 }
+
+export function toUtcBoundaryIso(dateStr, isEnd = false) {
+  if (!dateStr) return undefined
+  const parts = String(dateStr).split('-').map(Number)
+  if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return undefined
+  const [year, month, day] = parts
+  const dt = isEnd
+    ? new Date(year, month - 1, day, 23, 59, 59, 999)
+    : new Date(year, month - 1, day, 0, 0, 0, 0)
+  return dt.toISOString()
+}
+
+export function formatMetricLabel(rawKey) {
+  if (!rawKey) return 'Unknown'
+  return String(rawKey)
+    .toLowerCase()
+    .split('_')
+    .map((part) => (part ? part.charAt(0).toUpperCase() + part.slice(1) : ''))
+    .join(' ')
+}
