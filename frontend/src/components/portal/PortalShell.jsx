@@ -31,7 +31,7 @@ export function PortalShell({
         <div className="portal-sidebar__brand">
           <SernBrandMark size={30} />
           <div className="portal-sidebar__brand-title">
-            <span className="portal-sidebar__brand-name">SERN 2.0</span>
+            <span className="portal-sidebar__brand-name">SERN</span>
             <span className="portal-sidebar__brand-sub">Operations Console</span>
           </div>
         </div>

@@ -1,12 +1,17 @@
 import io
+import logging
 import re
 import uuid
 from pathlib import Path, PurePosixPath, PureWindowsPath
-from typing import Tuple
+from typing import Optional, Tuple
 
+import httpx
 from PIL import Image, UnidentifiedImageError
 
 from app.config import settings
+
+logger = logging.getLogger("sern.upload_service")
+_SAFE_STORAGE_KEY_RE = re.compile(r"^incidents/\d+/[A-Za-z0-9._-]+$")
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 MAX_ATTACHMENTS_PER_INCIDENT = 5
@@ -75,8 +80,9 @@ def _detect_magic_format(data: bytes) -> str:
 class UploadService:
     """Secure file validation and local storage service for incident photo evidence."""
 
-    @staticmethod
+    @classmethod
     def validate_and_store_image(
+        cls,
         *,
         incident_id: int,
         original_filename: str,
@@ -127,19 +133,27 @@ class UploadService:
         except (UnidentifiedImageError, Image.DecompressionBombError, Exception) as exc:
             raise UploadValidationError(f"Uploaded file is not a valid image: {exc}") from exc
 
-        upload_root = get_upload_root()
-        target_dir = (upload_root / "incidents" / str(incident_id)).resolve()
-        if not target_dir.is_relative_to(upload_root):
-            raise UploadValidationError("Invalid upload target directory.")
-        target_dir.mkdir(parents=True, exist_ok=True)
-
         stored_name = f"{uuid.uuid4().hex}{ext}"
-        target_path = (target_dir / stored_name).resolve()
-        if not target_path.is_relative_to(target_dir):
-            raise UploadValidationError("Invalid target file path.")
-
-        target_path.write_bytes(data)
         relative_storage = f"incidents/{incident_id}/{stored_name}"
+
+        if cls.is_supabase_storage():
+            cls._store_in_supabase(
+                storage_path=relative_storage,
+                content_type=canonical_mime,
+                data=data,
+            )
+        else:
+            upload_root = get_upload_root()
+            target_dir = (upload_root / "incidents" / str(incident_id)).resolve()
+            if not target_dir.is_relative_to(upload_root):
+                raise UploadValidationError("Invalid upload target directory.")
+            target_dir.mkdir(parents=True, exist_ok=True)
+
+            target_path = (target_dir / stored_name).resolve()
+            if not target_path.is_relative_to(target_dir):
+                raise UploadValidationError("Invalid target file path.")
+
+            target_path.write_bytes(data)
 
         return {
             "filename": safe_filename,
@@ -147,6 +161,98 @@ class UploadService:
             "file_size": len(data),
             "storage_path": relative_storage,
         }
+
+    @staticmethod
+    def is_supabase_storage() -> bool:
+        return (settings.STORAGE_BACKEND or "local").strip().lower() == "supabase"
+
+    @staticmethod
+    def _sanitize_storage_key(storage_path: str) -> str:
+        if not storage_path or "\x00" in storage_path:
+            raise UploadValidationError("Invalid media path.")
+        normalized = storage_path.strip().lstrip("/")
+        if ".." in PurePosixPath(normalized).parts or not _SAFE_STORAGE_KEY_RE.match(normalized):
+            raise UploadValidationError("Access outside upload root is forbidden.", status_code=403)
+        return normalized
+
+    @staticmethod
+    def _supabase_headers() -> dict:
+        key = (settings.SUPABASE_SERVICE_ROLE_KEY or "").strip()
+        if not key or not (settings.SUPABASE_URL or "").strip():
+            raise UploadValidationError("Supabase Storage credentials are not configured.", status_code=500)
+        return {
+            "Authorization": f"Bearer {key}",
+            "apikey": key,
+        }
+
+    @classmethod
+    def _supabase_object_url(cls, storage_path: str) -> str:
+        base_url = (settings.SUPABASE_URL or "").strip().rstrip("/")
+        bucket = (settings.SUPABASE_STORAGE_BUCKET or "incident-evidence").strip().strip("/")
+        clean_key = cls._sanitize_storage_key(storage_path)
+        return f"{base_url}/storage/v1/object/{bucket}/{clean_key}"
+
+    @classmethod
+    def _store_in_supabase(cls, *, storage_path: str, content_type: str, data: bytes) -> None:
+        url = cls._supabase_object_url(storage_path)
+        headers = {
+            **cls._supabase_headers(),
+            "Content-Type": content_type,
+            "x-upsert": "true",
+        }
+        try:
+            with httpx.Client(timeout=15.0) as client:
+                resp = client.post(url, content=data, headers=headers)
+        except httpx.HTTPError as exc:
+            logger.error("Supabase Storage upload failed: %s", exc)
+            raise UploadValidationError("Evidence storage service unavailable.", status_code=502) from exc
+
+        if resp.status_code not in (200, 201):
+            logger.error("Supabase Storage upload rejected with status %s", resp.status_code)
+            raise UploadValidationError("Failed to persist incident evidence in object storage.", status_code=502)
+
+    @classmethod
+    def read_media_bytes(cls, storage_path: str) -> Optional[bytes]:
+        if cls.is_supabase_storage():
+            url = cls._supabase_object_url(storage_path)
+            try:
+                with httpx.Client(timeout=15.0) as client:
+                    resp = client.get(url, headers=cls._supabase_headers())
+            except httpx.HTTPError as exc:
+                logger.error("Supabase Storage download failed: %s", exc)
+                raise UploadValidationError("Evidence storage service unavailable.", status_code=502) from exc
+            if resp.status_code in (400, 404):
+                return None
+            if resp.status_code != 200:
+                logger.error("Supabase Storage download failed with status %s", resp.status_code)
+                raise UploadValidationError("Failed to retrieve incident evidence from object storage.", status_code=502)
+            return resp.content
+
+        safe_path = cls.resolve_safe_media_path(storage_path)
+        if not safe_path.exists():
+            return None
+        return safe_path.read_bytes()
+
+    @classmethod
+    def delete_media(cls, storage_path: str) -> None:
+        if cls.is_supabase_storage():
+            try:
+                clean_key = cls._sanitize_storage_key(storage_path)
+                base_url = (settings.SUPABASE_URL or "").strip().rstrip("/")
+                bucket = (settings.SUPABASE_STORAGE_BUCKET or "incident-evidence").strip().strip("/")
+                url = f"{base_url}/storage/v1/object/{bucket}"
+                with httpx.Client(timeout=10.0) as client:
+                    client.request("DELETE", url, json={"prefixes": [clean_key]}, headers=cls._supabase_headers())
+            except Exception as exc:
+                logger.warning("Best-effort Supabase Storage cleanup failed for %s: %s", storage_path, exc)
+            return
+
+        try:
+            safe_path = cls.resolve_safe_media_path(storage_path)
+            if safe_path.exists():
+                safe_path.unlink()
+        except Exception:
+            pass
 
     @staticmethod
     def resolve_safe_media_path(storage_path: str) -> Path:

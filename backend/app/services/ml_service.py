@@ -1,7 +1,11 @@
+import gc
 import logging
 import sys
+import threading
 from pathlib import Path
 from typing import Dict, Any, Optional
+
+from app.config import settings
 
 logger = logging.getLogger("sern.ml_service")
 
@@ -27,25 +31,36 @@ class MLService:
     is fabricated or claimed.
     """
 
-    def __init__(self, predictor_instance: Optional[Any] = None):
+    def __init__(self, predictor_instance: Optional[Any] = None, lazy_load: Optional[bool] = None):
         self._predictor = predictor_instance
         self._load_error: Optional[str] = None
+        self._lock = threading.Lock()
+        should_lazy = settings.ML_LAZY_LOAD if lazy_load is None else bool(lazy_load)
 
-        if self._predictor is None:
+        if self._predictor is None and not should_lazy:
             self._init_predictor()
 
     def _init_predictor(self) -> None:
-        try:
-            from ml_module.predictor import AccidentPredictor
-            self._predictor = AccidentPredictor()
-            logger.info("AccidentPredictor successfully loaded.")
-        except Exception as exc:
-            self._load_error = str(exc)
-            logger.error("Failed to initialize AccidentPredictor: %s", exc, exc_info=True)
-            self._predictor = None
+        with self._lock:
+            if self._predictor is not None or self._load_error is not None:
+                return
+            try:
+                from ml_module.predictor import AccidentPredictor
+                self._predictor = AccidentPredictor()
+                gc.collect()
+                logger.info("AccidentPredictor successfully loaded.")
+            except Exception as exc:
+                self._load_error = str(exc)
+                logger.error("Failed to initialize AccidentPredictor: %s", exc, exc_info=True)
+                self._predictor = None
 
     @property
     def is_available(self) -> bool:
+        return self._predictor is not None
+
+    def ensure_loaded(self) -> bool:
+        if self._predictor is None and self._load_error is None:
+            self._init_predictor()
         return self._predictor is not None
 
     def predict(self, sensor_data: Dict[str, Any]) -> Dict[str, Any]:
@@ -63,7 +78,7 @@ class MLService:
             - accident_probability: float
             - threshold: float
         """
-        if not self.is_available:
+        if not self.ensure_loaded():
             error_msg = f"ML Predictor is not available. Initialization error: {self._load_error}"
             logger.error(error_msg)
             raise MLServiceError(error_msg)

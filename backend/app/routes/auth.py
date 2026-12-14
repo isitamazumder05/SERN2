@@ -123,10 +123,10 @@ def _authenticate_demo_staff(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Password is required.",
         )
-    if not clean_id:
+    if role == "Administrator" and not clean_id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Role identifier (Ambulance ID / Hospital ID / Admin ID) is required.",
+            detail="Admin ID is required for Administrator login.",
         )
 
     demo_emails = (
@@ -145,7 +145,10 @@ def _authenticate_demo_staff(
         role_ok = hmac.compare_digest(role.encode(), db_user.role.encode())
         pass_ok, needs_rehash = verify_and_check_rehash(password, db_user.password_hash)
         stored_id = (db_user.credential_id or "").strip()
-        id_ok = bool(stored_id) and hmac.compare_digest(clean_id.encode(), stored_id.encode())
+        if clean_id or role == "Administrator":
+            id_ok = bool(stored_id) and hmac.compare_digest(clean_id.encode(), stored_id.encode())
+        else:
+            id_ok = True
         if not (role_ok and pass_ok and id_ok):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
@@ -207,7 +210,10 @@ def _authenticate_demo_staff(
 
     email_ok = hmac.compare_digest(clean_email.encode(), expected["email"].encode())
     pass_ok = hmac.compare_digest(password.encode(), expected["password"].encode())
-    id_ok = hmac.compare_digest(clean_id.encode(), expected["credential_id"].encode())
+    if clean_id or role == "Administrator":
+        id_ok = hmac.compare_digest(clean_id.encode(), expected["credential_id"].encode())
+    else:
+        id_ok = True
 
     if not (email_ok and pass_ok and id_ok):
         raise HTTPException(
@@ -457,7 +463,7 @@ class StaffLoginRequest(BaseModel):
     email: str
     password: str
     role: str
-    credential_id: str
+    credential_id: Optional[str] = None
 
 
 class SendOtpRequest(BaseModel):

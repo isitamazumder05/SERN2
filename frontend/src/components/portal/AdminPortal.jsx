@@ -13,6 +13,7 @@ import {
   UserPlus,
 } from 'lucide-react'
 import { operationsService } from '../../services/operationsService'
+import { toUtcBoundaryIso } from './portalUtils'
 import { OsmOperationsMap } from './OsmOperationsMap'
 import { PortalShell } from './PortalShell'
 import { AdminAiSimulatorPanel } from './admin/AdminAiSimulatorPanel'
@@ -58,10 +59,12 @@ export function AdminPortal({
   const loadAnalyticsAndAudits = useCallback(async () => {
     if (!token) return
     try {
+      const startIso = toUtcBoundaryIso(dateFilter.start_date, false)
+      const endIso = toUtcBoundaryIso(dateFilter.end_date, true)
       const [anaRes, audRes] = await Promise.all([
         operationsService.getAnalyticsSummary(token, {
-          start_date: dateFilter.start_date ? `${dateFilter.start_date}T00:00:00` : undefined,
-          end_date: dateFilter.end_date ? `${dateFilter.end_date}T23:59:59` : undefined,
+          start_date: startIso,
+          end_date: endIso,
         }),
         operationsService.listAudits(token, {
           limit: 100,
@@ -69,8 +72,8 @@ export function AdminPortal({
           actor_role: auditFilter.actor_role || undefined,
           actor_id: auditFilter.actor_id || undefined,
           search: auditFilter.search || undefined,
-          start_date: dateFilter.start_date ? `${dateFilter.start_date}T00:00:00` : undefined,
-          end_date: dateFilter.end_date ? `${dateFilter.end_date}T23:59:59` : undefined,
+          start_date: startIso,
+          end_date: endIso,
         }),
       ])
       setAnalytics(anaRes)

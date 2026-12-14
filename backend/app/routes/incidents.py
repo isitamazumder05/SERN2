@@ -2,7 +2,7 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
@@ -259,6 +259,18 @@ def download_incident_media(
         )
         if not media:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Media attachment not found.")
+        if UploadService.is_supabase_storage():
+            media_bytes = UploadService.read_media_bytes(media.storage_path)
+            if media_bytes is None:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Stored media file is missing.")
+            return Response(
+                content=media_bytes,
+                media_type=media.content_type,
+                headers={
+                    "Content-Disposition": f'inline; filename="{media.filename}"',
+                    "X-Content-Type-Options": "nosniff",
+                },
+            )
         safe_path = UploadService.resolve_safe_media_path(media.storage_path)
         if not safe_path.exists():
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Stored media file is missing.")

@@ -66,14 +66,17 @@ export const authService = {
    * Staff demonstration login validated server-side against env-configured credentials.
    */
   loginStaff({ email, password, role, credentialId }) {
+    const body = {
+      email: email.trim(),
+      password,
+      role,
+    }
+    if (credentialId && credentialId.trim()) {
+      body.credential_id = credentialId.trim()
+    }
     return apiRequest('/auth/staff-login', {
       method: 'POST',
-      body: {
-        email: email.trim(),
-        password,
-        role,
-        credential_id: credentialId.trim(),
-      },
+      body,
     })
   },
 

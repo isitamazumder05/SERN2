@@ -131,14 +131,13 @@ test.describe('SERN2 Staging Full-Stack Browser E2E', () => {
     await adminPage.locator('button[type="submit"]').click()
     await expect(adminPage).toHaveURL(/\/session/i)
 
-    // 5. Ambulance Staff UI Login & Cross-Ambulance Isolation
+    // 5. Ambulance Staff UI Login (no vehicle/ambulance ID required) & Cross-Ambulance Isolation
     const ambCtx = await browser.newContext()
     const ambPage = await ambCtx.newPage()
     await ambPage.goto('/staff-login')
     await selectStaffRole(ambPage, 'Ambulance Paramedic / Fleet Staff')
     await ambPage.locator('input[name="staffEmail"]').fill(ambStaffEmail)
     await ambPage.locator('input[name="staffPassword"]').fill(ambPass)
-    await ambPage.locator('input[name="credentialId"]').fill(targetAmb.registration_number)
     await ambPage.locator('button[type="submit"]').click()
     await expect(ambPage).toHaveURL(/\/session/i)
 

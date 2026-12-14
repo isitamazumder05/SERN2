@@ -16,12 +16,21 @@ import {
   YAxis,
 } from 'recharts'
 import { operationsService } from '../../../services/operationsService'
-import { formatDateTime, formatNumber, getStatusTone } from '../portalUtils'
+import { formatDateTime, formatMetricLabel, formatNumber, getStatusTone, toUtcBoundaryIso } from '../portalUtils'
 
 const PIE_COLORS = ['#d64555', '#6455a6', '#15805d', '#b45309', '#484f69', '#e37d82']
 
 function toEntries(obj) {
-  return Object.entries(obj || {}).map(([name, value]) => ({ name, value }))
+  return Object.entries(obj || {}).map(([name, value]) => ({
+    name: formatMetricLabel(name),
+    rawKey: name,
+    value,
+  }))
+}
+
+function formatStatCell(val, digits = 2) {
+  if (val === null || val === undefined || Number.isNaN(Number(val))) return '—'
+  return `${formatNumber(val, digits)}`
 }
 
 export function AdminAnalyticsAuditPanel({
@@ -49,8 +58,8 @@ export function AdminAnalyticsAuditPanel({
         action: auditFilter.action || undefined,
         actor_role: auditFilter.actor_role || undefined,
         search: auditFilter.search || undefined,
-        start_date: dateFilter.start_date ? `${dateFilter.start_date}T00:00:00` : undefined,
-        end_date: dateFilter.end_date ? `${dateFilter.end_date}T23:59:59` : undefined,
+        start_date: toUtcBoundaryIso(dateFilter.start_date, false),
+        end_date: toUtcBoundaryIso(dateFilter.end_date, true),
       })
       const url = URL.createObjectURL(blob)
       const anchor = document.createElement('a')
@@ -70,16 +79,35 @@ export function AdminAnalyticsAuditPanel({
 
   const categoryData = toEntries(analytics?.incidents?.by_category)
   const severityData = toEntries(analytics?.incidents?.by_severity)
+  const statusData = toEntries(analytics?.incidents?.by_status)
+  const fleetStatusData = toEntries(analytics?.fleet?.by_status)
+  const acceptanceData = toEntries(analytics?.emergencies?.by_hospital_acceptance)
   const dailyData = analytics?.daily_trends || []
   const timing = analytics?.timing_metrics || {}
+  const integrity = analytics?.dataset_integrity || {}
+  const activeRangeLabel =
+    dateFilter.start_date || dateFilter.end_date
+      ? `${dateFilter.start_date || 'Beginning'} to ${dateFilter.end_date || 'Now'} (UTC normalized)`
+      : 'All Persisted Operational Dates (UTC)'
+
+  const timingRows = [
+    { key: 'avg_verification_minutes', label: 'Verification Time (Verified Only)' },
+    { key: 'avg_rejected_decision_minutes', label: 'Rejected Incident Decision Time' },
+    { key: 'avg_dispatch_approval_delay_minutes', label: 'Dispatch Approval Delay' },
+    { key: 'avg_scene_arrival_minutes', label: 'Dispatch-to-Scene Arrival Time' },
+    { key: 'avg_resolution_minutes', label: 'Resolution Time (Resolved Only)' },
+  ]
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
       <div className="portal-card">
         <div className="portal-card__header">
           <div>
-            <h2 className="portal-card__title">Operational Analytics (SQL-Backed)</h2>
-            <div className="portal-muted">Metrics computed strictly from persisted database records.</div>
+            <h2 className="portal-card__title">Operational Analytics (SQL-Backed · IEEE Research View)</h2>
+            <div className="portal-muted">
+              Dataset: <strong>Operational Records Only</strong> (Simulations excluded:{' '}
+              {integrity.legacy_simulated_incidents_excluded ?? 0} legacy) · Window: <strong>{activeRangeLabel}</strong>
+            </div>
           </div>
           <div className="portal-actions-row">
             <input
@@ -106,36 +134,103 @@ export function AdminAnalyticsAuditPanel({
 
         <div className="portal-kpi-grid" style={{ marginBottom: '1rem' }}>
           <div className="portal-card portal-card--compact">
-            <div className="portal-kpi-label">Total Incidents</div>
+            <div className="portal-kpi-label">Operational Incidents</div>
             <div className="portal-kpi-value">{analytics?.incidents?.total ?? 0}</div>
             <div className="portal-kpi-foot">
-              Verified {analytics?.incidents?.verified_count ?? 0} • Pending {analytics?.incidents?.pending_count ?? 0}
+              Verified {analytics?.incidents?.verified_count ?? 0} • Pending {analytics?.incidents?.pending_count ?? 0} •
+              Rejected {analytics?.incidents?.rejected_count ?? 0}
             </div>
           </div>
           <div className="portal-card portal-card--compact">
             <div className="portal-kpi-label">Emergencies Completed</div>
             <div className="portal-kpi-value">{analytics?.emergencies?.completed_count ?? 0}</div>
-            <div className="portal-kpi-foot">Out of {analytics?.emergencies?.total ?? 0} active/total cases</div>
+            <div className="portal-kpi-foot">
+              Dispatched {analytics?.emergencies?.dispatched_count ?? 0} • Total {analytics?.emergencies?.total ?? 0}
+            </div>
           </div>
           <div className="portal-card portal-card--compact">
-            <div className="portal-kpi-label">Verification Time</div>
+            <div className="portal-kpi-label">Verification Time (Verified)</div>
             <div className="portal-kpi-value">
-              {timing.avg_verification_minutes?.average_minutes !== null &&
-              timing.avg_verification_minutes?.average_minutes !== undefined
+              {timing.avg_verification_minutes?.average_minutes != null
                 ? `${formatNumber(timing.avg_verification_minutes.average_minutes, 1)}m`
                 : '—'}
             </div>
-            <div className="portal-kpi-foot">Sample n={timing.avg_verification_minutes?.sample_size ?? 0}</div>
+            <div className="portal-kpi-foot">
+              Median {formatStatCell(timing.avg_verification_minutes?.median_minutes, 1)}m • n=
+              {timing.avg_verification_minutes?.sample_size ?? 0}
+            </div>
           </div>
           <div className="portal-card portal-card--compact">
-            <div className="portal-kpi-label">Resolution Time</div>
+            <div className="portal-kpi-label">Dispatch-to-Scene Time</div>
             <div className="portal-kpi-value">
-              {timing.avg_resolution_minutes?.average_minutes !== null &&
-              timing.avg_resolution_minutes?.average_minutes !== undefined
+              {timing.avg_scene_arrival_minutes?.average_minutes != null
+                ? `${formatNumber(timing.avg_scene_arrival_minutes.average_minutes, 1)}m`
+                : '—'}
+            </div>
+            <div className="portal-kpi-foot">
+              Median {formatStatCell(timing.avg_scene_arrival_minutes?.median_minutes, 1)}m • n=
+              {timing.avg_scene_arrival_minutes?.sample_size ?? 0}
+            </div>
+          </div>
+          <div className="portal-card portal-card--compact">
+            <div className="portal-kpi-label">Resolution Time (Resolved)</div>
+            <div className="portal-kpi-value">
+              {timing.avg_resolution_minutes?.average_minutes != null
                 ? `${formatNumber(timing.avg_resolution_minutes.average_minutes, 1)}m`
                 : '—'}
             </div>
-            <div className="portal-kpi-foot">Sample n={timing.avg_resolution_minutes?.sample_size ?? 0}</div>
+            <div className="portal-kpi-foot">
+              Median {formatStatCell(timing.avg_resolution_minutes?.median_minutes, 1)}m • n=
+              {timing.avg_resolution_minutes?.sample_size ?? 0}
+            </div>
+          </div>
+          <div className="portal-card portal-card--compact">
+            <div className="portal-kpi-label">Fleet Utilization</div>
+            <div className="portal-kpi-value">{formatNumber(analytics?.fleet?.utilization_rate_percent ?? 0, 1)}%</div>
+            <div className="portal-kpi-foot">
+              On Mission {analytics?.fleet?.on_mission_count ?? 0} / {analytics?.fleet?.approved_count ?? 0} approved units
+            </div>
+          </div>
+        </div>
+
+        <div className="portal-card portal-card--compact" style={{ marginBottom: '1rem' }}>
+          <h3 className="portal-card__title" style={{ marginBottom: '0.5rem' }}>
+            Timing Statistical Distribution (Elapsed Minutes · Operational Records Only)
+          </h3>
+          <div className="portal-table-wrap">
+            <table className="portal-table">
+              <thead>
+                <tr>
+                  <th>Metric</th>
+                  <th>n</th>
+                  <th>Mean (min)</th>
+                  <th>Median (min)</th>
+                  <th>SD (min)</th>
+                  <th>Q1 (min)</th>
+                  <th>Q3 (min)</th>
+                  <th>IQR (min)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {timingRows.map(({ key, label }) => {
+                  const s = timing[key] || {}
+                  return (
+                    <tr key={key}>
+                      <td>
+                        <strong>{label}</strong>
+                      </td>
+                      <td>{s.sample_size ?? 0}</td>
+                      <td>{formatStatCell(s.average_minutes)}</td>
+                      <td>{formatStatCell(s.median_minutes)}</td>
+                      <td>{formatStatCell(s.std_dev_minutes)}</td>
+                      <td>{formatStatCell(s.q1_minutes)}</td>
+                      <td>{formatStatCell(s.q3_minutes)}</td>
+                      <td>{formatStatCell(s.iqr_minutes)}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
           </div>
         </div>
 
@@ -190,9 +285,62 @@ export function AdminAnalyticsAuditPanel({
               )}
             </div>
 
+            <div className="portal-card portal-card--compact">
+              <h3 className="portal-card__title" style={{ marginBottom: '0.6rem' }}>
+                Incident Outcomes by Status
+              </h3>
+              {statusData.length === 0 ? (
+                <div className="portal-empty">No incident status records in range.</div>
+              ) : (
+                <div style={{ width: '100%', height: 240 }}>
+                  <ResponsiveContainer>
+                    <BarChart data={statusData}>
+                      <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
+                      <XAxis dataKey="name" tick={{ fontSize: 10 }} />
+                      <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                      <Tooltip />
+                      <Bar dataKey="value" name="Incidents" fill="#6455a6" radius={[6, 6, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </div>
+
+            <div className="portal-card portal-card--compact">
+              <h3 className="portal-card__title" style={{ marginBottom: '0.6rem' }}>
+                Hospital Handover Outcomes &amp; Fleet Snapshot
+              </h3>
+              <div className="portal-muted" style={{ marginBottom: '0.5rem' }}>
+                Fleet: {analytics?.fleet?.active_count ?? 0} active / {analytics?.fleet?.total ?? 0} total (
+                {formatNumber(analytics?.fleet?.utilization_rate_percent ?? 0, 1)}% utilization) · Hospitals: General{' '}
+                {analytics?.hospitals?.general_beds_available ?? 0}/{analytics?.hospitals?.general_beds_total ?? 0}, ICU{' '}
+                {analytics?.hospitals?.icu_beds_available ?? 0}/{analytics?.hospitals?.icu_beds_total ?? 0}
+              </div>
+              {acceptanceData.length === 0 && fleetStatusData.length === 0 ? (
+                <div className="portal-empty">No handover or fleet records available.</div>
+              ) : (
+                <div style={{ width: '100%', height: 210 }}>
+                  <ResponsiveContainer>
+                    <BarChart data={acceptanceData.length ? acceptanceData : fleetStatusData}>
+                      <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
+                      <XAxis dataKey="name" tick={{ fontSize: 10 }} />
+                      <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                      <Tooltip />
+                      <Bar
+                        dataKey="value"
+                        name={acceptanceData.length ? 'Emergencies' : 'Ambulances'}
+                        fill="#15805d"
+                        radius={[6, 6, 0, 0]}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </div>
+
             <div className="portal-card portal-card--compact" style={{ gridColumn: '1 / -1' }}>
               <h3 className="portal-card__title" style={{ marginBottom: '0.6rem' }}>
-                Daily Operational Volume
+                Daily Operational Volume (UTC)
               </h3>
               {dailyData.length === 0 ? (
                 <div className="portal-empty">No daily trend points in selected range.</div>
@@ -205,10 +353,11 @@ export function AdminAnalyticsAuditPanel({
                       <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
                       <Tooltip />
                       <Legend />
-                      <Line type="monotone" dataKey="reported" stroke="#d64555" strokeWidth={2} />
-                      <Line type="monotone" dataKey="verified" stroke="#6455a6" strokeWidth={2} />
-                      <Line type="monotone" dataKey="dispatched" stroke="#b45309" strokeWidth={2} />
-                      <Line type="monotone" dataKey="resolved" stroke="#15805d" strokeWidth={2} />
+                      <Line type="monotone" dataKey="reported" name="Reported" stroke="#d64555" strokeWidth={2} />
+                      <Line type="monotone" dataKey="verified" name="Verified" stroke="#6455a6" strokeWidth={2} />
+                      <Line type="monotone" dataKey="rejected" name="Rejected" stroke="#484f69" strokeWidth={2} />
+                      <Line type="monotone" dataKey="dispatched" name="Dispatched" stroke="#b45309" strokeWidth={2} />
+                      <Line type="monotone" dataKey="resolved" name="Resolved" stroke="#15805d" strokeWidth={2} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>

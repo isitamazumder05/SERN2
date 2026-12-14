@@ -81,10 +81,19 @@ def run_migrations_online() -> None:
     configuration = config.get_section(config.config_ini_section) or {}
     configuration["sqlalchemy.url"] = url
 
+    connect_args = {}
+    if not url.startswith("sqlite"):
+        ssl_mode = (settings.DB_SSL_MODE or "").strip()
+        if not ssl_mode and settings.APP_ENV.strip().lower() == "production":
+            ssl_mode = "require"
+        if ssl_mode and "sslmode=" not in url.lower():
+            connect_args["sslmode"] = ssl_mode
+
     connectable = engine_from_config(
         configuration,
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        connect_args=connect_args,
     )
 
     with connectable.connect() as connection:
