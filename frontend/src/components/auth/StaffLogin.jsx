@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Mail, Lock, BadgeCheck, ShieldAlert, AlertCircle, LogIn } from 'lucide-react'
+import { Mail, Lock, BadgeCheck, AlertCircle, LogIn } from 'lucide-react'
 import { FormField } from '../common/FormField'
 import { StaffRoleSelector } from './StaffRoleSelector'
 import { STAFF_ROLES, authService } from '../../services/authService'
@@ -76,18 +76,7 @@ export function StaffLogin({ onSuccess }) {
     <form className="auth-form" onSubmit={handleSubmit} noValidate>
       <div className="auth-form__intro">
         <h2>Emergency Services &amp; Staff Access</h2>
-        <p>Select your assigned operational role and sign in with authorized credentials.</p>
-      </div>
-
-      <div className="auth-demo-notice" role="note">
-        <ShieldAlert size={17} aria-hidden="true" />
-        <div>
-          <strong>Demonstration Accounts Only</strong>
-          <p>
-            Initial staff login validates against server-side environment demo credentials, not
-            production authentication. Public staff self-registration is disabled.
-          </p>
-        </div>
+        <p>Sign in using the staff credentials issued by your organization. Access is limited to authorized emergency response personnel.</p>
       </div>
 
       {submitError && (
